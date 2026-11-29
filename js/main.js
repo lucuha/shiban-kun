@@ -1,9 +1,10 @@
 import {
   SCALES, CHORDS, TUNINGS, DIATONIC, PROGRESSIONS,
-  noteName, intervalName, findItem,
+  MAX_STRINGS, MIN_STRINGS, TUNING_MIN, TUNING_MAX,
+  noteName, intervalName, findItem, midiToFreq,
 } from './theory.js';
 import { fretboardSVG, pianoSVG } from './render.js';
-import { playNote, playSequence, strum, setVolume, startPitch, stopPitch, isListening } from './audio.js';
+import { playNote, playSequence, strum, setVolume, startPitch, stopPitch, isListening, setPitchMinFreq } from './audio.js';
 
 // ---------- 状態 ----------
 const STORAGE_KEY = 'shiban-kun:v1';
@@ -39,7 +40,14 @@ const DEFAULTS = {
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const st = { ...DEFAULTS, ...JSON.parse(raw) };
+      if (!Array.isArray(st.tuning) || st.tuning.length < MIN_STRINGS || st.tuning.length > MAX_STRINGS) {
+        st.tuning = DEFAULTS.tuning.slice();
+        st.tuningId = DEFAULTS.tuningId;
+      }
+      return st;
+    }
   } catch (_) { /* 保存領域が使えない環境では既定値で動かす */ }
   return { ...DEFAULTS, tuning: DEFAULTS.tuning.slice() };
 }
@@ -233,7 +241,7 @@ function renderPiano() {
   const keys = new Map();
   const lowest = Math.min(...S.tuning);
   const start = Math.floor(lowest / 12) * 12;
-  const octaves = Math.max(2, Math.min(4, Math.ceil((Math.max(...S.tuning) + S.frets - start + 1) / 12)));
+  const octaves = Math.max(2, Math.min(7, Math.ceil((Math.max(...S.tuning) + S.frets - start + 1) / 12)));
   if (tab === 'train' && quiz.active) {
     for (const [m, v] of quiz.pianoMarks) keys.set(m, v);
   } else {
@@ -253,6 +261,7 @@ function renderPiano() {
     }
     if (detected) keys.set(detected.midi, { fill: '#fff', text: '#111', label: nn(detected.midi % 12) });
   }
+  $('#piano').style.minWidth = `${Math.max(520, octaves * 150)}px`;
   $('#piano').innerHTML = pianoSVG({ start, octaves, keys });
 }
 
@@ -504,9 +513,9 @@ $('#progBtn').addEventListener('click', () => {
 $('#progSelect').addEventListener('change', renderProgNow);
 
 // ---------- タブ ----------
-$$('.tab').forEach((b) => b.addEventListener('click', () => {
+$$('.tab[data-tab]').forEach((b) => b.addEventListener('click', () => {
   tab = b.dataset.tab;
-  $$('.tab').forEach((x) => x.classList.toggle('is-active', x === b));
+  $$('.tab[data-tab]').forEach((x) => x.classList.toggle('is-active', x === b));
   $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab; });
   $('#explorerSide').hidden = tab !== 'explore';
   $('.info-row').hidden = tab === 'train' && quiz.active;
@@ -796,7 +805,7 @@ async function toggleMic() {
     return;
   }
   try {
-    await startPitch(onPitch);
+    await startPitch(onPitch, { minFreq: pitchFloor() });
     btn.setAttribute('aria-pressed', 'true');
     toast('マイク入力オン：弾いた音が指板に光ります');
   } catch (err) {
@@ -804,6 +813,11 @@ async function toggleMic() {
   }
 }
 $('#micBtn').addEventListener('click', toggleMic);
+
+// 一番低い弦の開放より少し下まで検出する（多弦ギター・ベース用）
+function pitchFloor() {
+  return midiToFreq(Math.min(...S.tuning)) * 0.9;
+}
 
 let lastDetKey = '';
 let silentFrames = 0;
@@ -864,8 +878,25 @@ function syncSettingsForm() {
 }
 
 function renderTuningEdit() {
+  const n = S.tuning.length;
   $('#tuningEdit').innerHTML = S.tuning.map((m, s) =>
-    `<span class="ts" title="${S.tuning.length - s}弦"><button type="button" data-tune="${s}" data-d="-1">−</button><span>${xmn(m)}</span><button type="button" data-tune="${s}" data-d="1">＋</button></span>`).join('');
+    `<span class="ts" title="${n - s}弦"><small>${n - s}</small><button type="button" data-tune="${s}" data-d="-1" aria-label="${n - s}弦を半音下げる">−</button><span>${xmn(m)}</span><button type="button" data-tune="${s}" data-d="1" aria-label="${n - s}弦を半音上げる">＋</button></span>`).join('') +
+    `<span class="ts-count">${n}弦
+      <button type="button" class="btn btn-ghost" data-strings="1"${n >= MAX_STRINGS ? ' disabled' : ''} title="低音側に弦を1本足す（4度下）">＋弦</button>
+      <button type="button" class="btn btn-ghost" data-strings="-1"${n <= MIN_STRINGS ? ' disabled' : ''} title="一番低い弦を外す">−弦</button></span>`;
+}
+
+function matchTuning() {
+  const match = TUNINGS.find((t) => t.notes.length === S.tuning.length && t.notes.every((n, i) => n === S.tuning[i]));
+  S.tuningId = match ? match.id : 'custom';
+  $('#tuningSelect').value = S.tuningId;
+}
+
+// チューニングが変わったら、弦数やフレット範囲に依存するものを整える
+function tuningChanged() {
+  if (quiz.active) stopQuiz(false);
+  if (isListening()) setPitchMinFreq(pitchFloor());
+  renderTunerStrings();
 }
 
 $('#settingsBtn').addEventListener('click', () => { syncSettingsForm(); dlg.showModal(); });
@@ -873,17 +904,29 @@ $('#tuningSelect').addEventListener('change', (e) => {
   const t = TUNINGS.find((x) => x.id === e.target.value);
   S.tuningId = e.target.value;
   if (t) S.tuning = t.notes.slice();
+  tuningChanged();
   save(); renderTuningEdit(); renderAll();
 });
 $('#tuningEdit').addEventListener('click', (e) => {
+  const sb = e.target.closest('[data-strings]');
+  if (sb) {
+    const d = Number(sb.dataset.strings);
+    if (d > 0 && S.tuning.length < MAX_STRINGS) S.tuning.unshift(Math.max(TUNING_MIN, S.tuning[0] - 5));
+    else if (d < 0 && S.tuning.length > MIN_STRINGS) S.tuning.shift();
+    else return;
+    matchTuning();
+    if (d > 0) playNote(S.tuning[0]);
+    tuningChanged();
+    save(); renderTuningEdit(); renderAll();
+    return;
+  }
   const b = e.target.closest('[data-tune]');
   if (!b) return;
   const s = Number(b.dataset.tune);
-  S.tuning[s] = Math.max(20, Math.min(80, S.tuning[s] + Number(b.dataset.d)));
-  const match = TUNINGS.find((t) => t.notes.length === S.tuning.length && t.notes.every((n, i) => n === S.tuning[i]));
-  S.tuningId = match ? match.id : 'custom';
-  $('#tuningSelect').value = S.tuningId;
+  S.tuning[s] = Math.max(TUNING_MIN, Math.min(TUNING_MAX, S.tuning[s] + Number(b.dataset.d)));
+  matchTuning();
   playNote(S.tuning[s]);
+  tuningChanged();
   save(); renderTuningEdit(); renderAll();
 });
 $('#fretsSelect').addEventListener('change', (e) => { S.frets = Number(e.target.value); save(); renderAll(); });
@@ -899,6 +942,7 @@ $('#resetBtn').addEventListener('click', () => {
   const best = S.best;
   Object.assign(S, { ...DEFAULTS, tuning: DEFAULTS.tuning.slice(), best });
   focus.clear();
+  tuningChanged();
   save(); syncSettingsForm(); renderAll();
   toast('初期設定に戻しました');
 });

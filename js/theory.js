@@ -81,7 +81,7 @@ export const CHORDS = [
   { id: 'dom13', name: 'サーティーンス', sym: '13', iv: [0, 2, 4, 7, 9, 10] },
 ];
 
-// 弦は低い方から（6弦→1弦）。値はMIDIノート番号
+// 弦は番号の大きい方から（例：6弦→1弦）。値はMIDIノート番号。最大10弦
 export const TUNINGS = [
   { id: 'standard', name: 'レギュラー', notes: [40, 45, 50, 55, 59, 64] },
   { id: 'halfdown', name: '半音下げ', notes: [39, 44, 49, 54, 58, 63] },
@@ -94,10 +94,22 @@ export const TUNINGS = [
   { id: 'openE', name: 'オープンE', notes: [40, 47, 52, 56, 59, 64] },
   { id: 'allfourths', name: '全弦4度', notes: [40, 45, 50, 55, 60, 65] },
   { id: 'seven', name: '7弦（B）', notes: [35, 40, 45, 50, 55, 59, 64] },
+  { id: 'sevenDropA', name: '7弦ドロップA', notes: [33, 40, 45, 50, 55, 59, 64] },
+  { id: 'eight', name: '8弦（F♯）', notes: [30, 35, 40, 45, 50, 55, 59, 64] },
+  { id: 'eightDropE', name: '8弦ドロップE', notes: [28, 35, 40, 45, 50, 55, 59, 64] },
+  { id: 'nine', name: '9弦（C♯）', notes: [25, 30, 35, 40, 45, 50, 55, 59, 64] },
+  { id: 'ten', name: '10弦（G♯・低音側に4度で拡張）', notes: [20, 25, 30, 35, 40, 45, 50, 55, 59, 64] },
+  { id: 'tenYepes', name: '10弦クラシック（イエペス式）', notes: [42, 44, 46, 48, 40, 45, 50, 55, 59, 64] },
   { id: 'bass4', name: 'ベース4弦', notes: [28, 33, 38, 43] },
   { id: 'bass5', name: 'ベース5弦', notes: [23, 28, 33, 38, 43] },
+  { id: 'bass6', name: 'ベース6弦', notes: [23, 28, 33, 38, 43, 48] },
   { id: 'ukulele', name: 'ウクレレ（Low-G）', notes: [55, 60, 64, 69] },
 ];
+
+export const MAX_STRINGS = 10;
+export const MIN_STRINGS = 3;
+export const TUNING_MIN = 16; // E0付近まで
+export const TUNING_MAX = 80;
 
 export function findItem(kind, id) {
   const list = kind === 'chord' ? CHORDS : SCALES;

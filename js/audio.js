@@ -91,18 +91,32 @@ export function strum(midis, spread = 0.03) {
 let micStream = null;
 let analyser = null;
 let rafId = 0;
+let pitchMinFreq = 60;
 
-export async function startPitch(onPitch) {
+export function setPitchMinFreq(minFreq) {
+  pitchMinFreq = Math.max(20, Math.min(60, minFreq));
+  if (analyser) analyser.fftSize = pitchMinFreq < 45 ? 8192 : 4096;
+}
+
+// minFreq: 検出する最低周波数。多弦ギターの低音弦に合わせて下げる
+export async function startPitch(onPitch, { minFreq = 60 } = {}) {
+  pitchMinFreq = Math.max(20, Math.min(60, minFreq));
   const ac = getCtx();
   micStream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
   const src = ac.createMediaStreamSource(micStream);
   analyser = ac.createAnalyser();
-  analyser.fftSize = 4096;
+  // 低い音ほど1周期が長いので、解析する窓を広げる
+  analyser.fftSize = pitchMinFreq < 45 ? 8192 : 4096;
   src.connect(analyser);
-  const data = new Float32Array(analyser.fftSize);
+  let data = new Float32Array(analyser.fftSize);
+  let frame = 0;
   const loop = () => {
+    rafId = requestAnimationFrame(loop);
+    // 低音まで見るときは計算が重いので1フレームおきに解析する
+    if (pitchMinFreq < 45 && (frame++ & 1)) return;
+    if (data.length !== analyser.fftSize) data = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(data);
     const freq = detectPitch(data, ac.sampleRate);
     if (freq > 0) {
@@ -112,7 +126,6 @@ export async function startPitch(onPitch) {
     } else {
       onPitch(null);
     }
-    rafId = requestAnimationFrame(loop);
   };
   loop();
 }
@@ -137,7 +150,7 @@ function detectPitch(buf, sr) {
   if (rms < 0.01) return -1;
 
   const minLag = Math.floor(sr / 1200);
-  const maxLag = Math.floor(sr / 60);
+  const maxLag = Math.min(Math.floor(sr / pitchMinFreq), Math.floor(size / 2) - 2);
   const nsdf = new Float32Array(maxLag + 1);
   for (let lag = minLag; lag <= maxLag; lag++) {
     let acf = 0;
