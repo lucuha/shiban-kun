@@ -95,6 +95,13 @@ const qmn = (midi) => qn(midi) + octave(midi);
 const currentItem = () => (S.kind === 'chord' ? findItem('chord', S.chordId) : findItem('scale', S.scaleId));
 const currentSet = () => new Set(currentItem().iv);
 
+// 注目中の音が今のスケール／コードに1つも無いときは、注目を効かせない
+function focusActive() {
+  if (!focus.size) return false;
+  const set = currentSet();
+  return [...focus].some((pc) => set.has((pc - S.root + 12) % 12));
+}
+
 const IV_COLORS = ['#ff5a5f', '#ff9f43', '#ffd166', '#c5e86c', '#4cd17a', '#2ec4b6', '#48b5e8', '#4f8cff', '#8b7bff', '#b06cff', '#e46cd8', '#ff7fae'];
 
 function colorFor(iv) {
@@ -149,7 +156,7 @@ function explorerMarkers() {
       const inSet = set.has(iv);
       if (!inSet && !S.showOutside) continue;
       let opacity = 1;
-      if (focus.size && !focus.has(pc)) {
+      if (focusActive() && !focus.has(pc)) {
         if (S.dim === 'hide') continue;
         opacity = 0.22;
       }
@@ -236,7 +243,7 @@ function renderPiano() {
       const iv = (pc - S.root + 12) % 12;
       if (!set.has(iv)) continue;
       let opacity = 1;
-      if (focus.size && !focus.has(pc)) {
+      if (focusActive() && !focus.has(pc)) {
         if (S.dim === 'hide') continue;
         opacity = 0.25;
       }
@@ -258,7 +265,7 @@ function renderInfo() {
     const { fill, text } = colorFor(iv);
     const cls = ['chip'];
     if (focus.has(pc)) cls.push('is-focus');
-    else if (focus.size) cls.push('is-dim');
+    else if (focusActive()) cls.push('is-dim');
     return `<button class="${cls.join(' ')}" data-pc="${pc}" style="background:${fill};color:${text}" title="クリックで注目／解除">${nn(pc)}<small>${ivLabel(iv)}</small></button>`;
   });
   $('#setChips').innerHTML = chips.join('');
