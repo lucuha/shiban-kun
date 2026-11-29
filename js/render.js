@@ -1,7 +1,7 @@
 // 指板と鍵盤のSVGを組み立てる
 
 const FRET_W = 56;
-const NUT_X = 58;
+const NUT_X = 72;
 const STRING_GAP = 34;
 const TOP = 30;
 const INLAY_SINGLE = [3, 5, 7, 9, 15, 17, 19, 21];
@@ -14,7 +14,7 @@ export function fretboardGeometry(nStrings, frets) {
 }
 
 function noteXRaw(f) {
-  return f === 0 ? NUT_X - 30 : NUT_X + (f - 0.5) * FRET_W;
+  return f === 0 ? NUT_X - 32 : NUT_X + (f - 0.5) * FRET_W;
 }
 
 function stringY(s, nStrings) {
@@ -81,7 +81,7 @@ export function fretboardSVG(o) {
     const w = 0.8 + (1 - s / Math.max(1, n - 1)) * 1.6; // 低音弦ほど太く
     parts.push(`<line class="fb-string" x1="${X(NUT_X - 46)}" y1="${y}" x2="${X(NUT_X + o.frets * FRET_W)}" y2="${y}" stroke-width="${w.toFixed(2)}"/>`);
     if (o.stringLabels) {
-      parts.push(`<text class="fb-strlabel" x="${X(10)}" y="${y + 4}" text-anchor="middle">${esc(o.stringLabels[s])}</text>`);
+      parts.push(`<text class="fb-strlabel" x="${X(11)}" y="${y + 4}" text-anchor="middle">${esc(o.stringLabels[s])}</text>`);
     }
   }
 

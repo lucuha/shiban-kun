@@ -1,6 +1,6 @@
 import {
   SCALES, CHORDS, TUNINGS, DIATONIC, PROGRESSIONS,
-  noteName, midiToName, intervalName, findItem,
+  noteName, intervalName, findItem,
 } from './theory.js';
 import { fretboardSVG, pianoSVG } from './render.js';
 import { playNote, playSequence, strum, setVolume, startPitch, stopPitch, isListening } from './audio.js';
@@ -22,7 +22,7 @@ const DEFAULTS = {
   tuning: TUNINGS[0].notes.slice(),
   frets: 15,
   color: 'interval',
-  acc: 'sharp',
+  acc: 'auto',
   tension: false,
   lefty: false,
   inlays: true,
@@ -61,7 +61,37 @@ function save() {
 // ---------- ユーティリティ ----------
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
-const useFlat = () => S.acc === 'flat';
+// 臨時記号の表記。auto はキーと度数から ♯/♭ を選ぶ
+const FLAT_ROOTS = new Set([1, 3, 5, 8, 10]); // D♭ E♭ F A♭ B♭
+const NEUTRAL = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const isBlack = (pc) => [1, 3, 6, 8, 10].includes(pc);
+const octave = (midi) => Math.floor(midi / 12) - 1;
+
+// キーの文脈で表記する（指板・構成音）
+function nn(pc) {
+  pc = ((pc % 12) + 12) % 12;
+  if (S.acc !== 'auto') return noteName(pc, S.acc === 'flat');
+  const iv = (pc - S.root + 12) % 12;
+  const set = currentSet();
+  let flatIv = intervalName(iv).includes('♭');
+  if (iv === 6 && !set.has(5)) flatIv = false; // リディアン等は ♯4
+  if (iv === 8 && !set.has(7)) flatIv = false; // オーギュメントは ♯5
+  return noteName(pc, flatIv || FLAT_ROOTS.has(S.root));
+}
+// キーに依らない表記（弦名・チューナー・キー選択）
+function xn(pc) {
+  pc = ((pc % 12) + 12) % 12;
+  if (S.acc !== 'auto') return noteName(pc, S.acc === 'flat');
+  return NEUTRAL[pc];
+}
+// トレーニング用。auto のときは黒鍵を両方の名前で出す
+function qn(pc) {
+  pc = ((pc % 12) + 12) % 12;
+  if (S.acc !== 'auto' || !isBlack(pc)) return xn(pc);
+  return `${noteName(pc, false)}/${noteName(pc, true)}`;
+}
+const xmn = (midi) => xn(midi) + octave(midi);
+const qmn = (midi) => qn(midi) + octave(midi);
 const currentItem = () => (S.kind === 'chord' ? findItem('chord', S.chordId) : findItem('scale', S.scaleId));
 const currentSet = () => new Set(currentItem().iv);
 
@@ -127,7 +157,7 @@ function explorerMarkers() {
       let text;
       if (inSet) ({ fill, text } = colorFor(iv));
       else { fill = '#3b4050'; text = '#aab'; }
-      const label = S.label === 'note' ? noteName(pc, useFlat()) : S.label === 'interval' ? ivLabel(iv) : '';
+      const label = S.label === 'note' ? nn(pc) : S.label === 'interval' ? ivLabel(iv) : '';
       const m = { s, f, fill, text, label, opacity: inSet ? opacity : opacity * 0.8 };
       if (iv === 0 && inSet) m.ring = 'var(--text)';
       if (detected && detected.midi === midi) { m.ring = '#fff'; m.cls = 'pulse'; m.opacity = 1; }
@@ -142,7 +172,7 @@ function explorerMarkers() {
       const f = detected.midi - S.tuning[s];
       if (f < 0 || f > S.frets) continue;
       if (markers.some((m) => m.s === s && m.f === f)) continue;
-      markers.push({ s, f, fill: '#ffffff', text: '#111', label: noteName(detected.midi % 12, useFlat()), ring: '#fff', cls: 'pulse' });
+      markers.push({ s, f, fill: '#ffffff', text: '#111', label: nn(detected.midi % 12), ring: '#fff', cls: 'pulse' });
     }
   }
   const lines = [];
@@ -173,7 +203,7 @@ function explorerMarkers() {
 }
 
 function stringLabels() {
-  return S.tuning.map((m) => noteName(m % 12, useFlat()));
+  return S.tuning.map((m) => xn(m % 12));
 }
 
 function renderBoard() {
@@ -211,17 +241,17 @@ function renderPiano() {
         opacity = 0.25;
       }
       const { fill, text } = colorFor(iv);
-      const label = S.label === 'interval' ? ivLabel(iv) : S.label === 'note' ? noteName(pc, useFlat()) : '';
+      const label = S.label === 'interval' ? ivLabel(iv) : S.label === 'note' ? nn(pc) : '';
       keys.set(m, { fill, text, label, opacity });
     }
-    if (detected) keys.set(detected.midi, { fill: '#fff', text: '#111', label: noteName(detected.midi % 12, useFlat()) });
+    if (detected) keys.set(detected.midi, { fill: '#fff', text: '#111', label: nn(detected.midi % 12) });
   }
   $('#piano').innerHTML = pianoSVG({ start, octaves, keys });
 }
 
 function renderInfo() {
   const item = currentItem();
-  const rootName = noteName(S.root, useFlat());
+  const rootName = nn(S.root);
   $('#setTitle').textContent = S.kind === 'chord' ? `${rootName}${item.sym}（${item.name}）` : `${rootName} ${item.name}`;
   const chips = item.iv.map((iv) => {
     const pc = (S.root + iv) % 12;
@@ -229,19 +259,19 @@ function renderInfo() {
     const cls = ['chip'];
     if (focus.has(pc)) cls.push('is-focus');
     else if (focus.size) cls.push('is-dim');
-    return `<button class="${cls.join(' ')}" data-pc="${pc}" style="background:${fill};color:${text}" title="クリックで注目／解除">${noteName(pc, useFlat())}<small>${ivLabel(iv)}</small></button>`;
+    return `<button class="${cls.join(' ')}" data-pc="${pc}" style="background:${fill};color:${text}" title="クリックで注目／解除">${nn(pc)}<small>${ivLabel(iv)}</small></button>`;
   });
   $('#setChips').innerHTML = chips.join('');
 }
 
 function renderControls() {
   $('#rootBtns').innerHTML = Array.from({ length: 12 }, (_, pc) =>
-    `<button data-root="${pc}" class="${pc === S.root ? 'is-on' : ''}">${noteName(pc, useFlat())}</button>`).join('');
+    `<button data-root="${pc}" class="${pc === S.root ? 'is-on' : ''}">${xn(pc)}</button>`).join('');
   $$('#kindSeg button').forEach((b) => b.classList.toggle('is-on', b.dataset.kind === S.kind));
   const list = S.kind === 'chord' ? CHORDS : SCALES;
   const curId = S.kind === 'chord' ? S.chordId : S.scaleId;
   $('#itemSelect').innerHTML = list.map((x) =>
-    `<option value="${x.id}" ${x.id === curId ? 'selected' : ''}>${S.kind === 'chord' ? `${noteName(S.root, useFlat())}${x.sym} — ` : ''}${x.name}</option>`).join('');
+    `<option value="${x.id}" ${x.id === curId ? 'selected' : ''}>${S.kind === 'chord' ? `${nn(S.root)}${x.sym} — ` : ''}${x.name}</option>`).join('');
   $$('#labelSeg button').forEach((b) => b.classList.toggle('is-on', b.dataset.label === S.label));
   $$('#toolSeg button').forEach((b) => b.classList.toggle('is-on', b.dataset.tool === tool));
   $$('#dimSeg button').forEach((b) => b.classList.toggle('is-on', b.dataset.dim === S.dim));
@@ -251,7 +281,7 @@ function renderControls() {
   $('#diatonicBtns').innerHTML = DIATONIC.map((d, i) => {
     const pc = (progState.key ?? S.root) + d.iv;
     const c = findItem('chord', d.chord);
-    return `<button data-dia="${i}" title="${d.deg}">${noteName(pc % 12, useFlat())}${c.sym}</button>`;
+    return `<button data-dia="${i}" title="${d.deg}">${nn(pc % 12)}${c.sym}</button>`;
   }).join('');
 }
 
@@ -416,7 +446,7 @@ $('#progSelect').innerHTML = PROGRESSIONS.map((p, i) => `<option value="${i}">${
 function progLabels(p, key) {
   return p.seq.map((di) => {
     const d = DIATONIC[di];
-    return noteName((key + d.iv) % 12, useFlat()) + findItem('chord', d.chord).sym;
+    return xn((key + d.iv) % 12) + findItem('chord', d.chord).sym;
   });
 }
 
@@ -515,7 +545,7 @@ function nextQuestion() {
       for (let f = a; f <= b; f++) if ((S.tuning[s] + f) % 12 === pc) positions.add(`${s}:${f}`);
     }
     quiz.target = { pc, positions, found: new Set() };
-    setPrompt(`${noteName(pc, useFlat())} をすべてタップ（残り ${positions.size}）`);
+    setPrompt(`${qn(pc)} をすべてタップ（残り ${positions.size}）`);
   } else if (quiz.mode === 'interval') {
     const r = rand(pool);
     const near = [];
@@ -552,7 +582,7 @@ function quizMarkers() {
   if (q.mode === 'find' && q.target) {
     for (const k of q.target.found) {
       const [s, f] = k.split(':').map(Number);
-      markers.push({ s, f, fill: 'var(--ok)', text: '#111', label: noteName(q.target.pc, useFlat()), cls: 'flash-ok' });
+      markers.push({ s, f, fill: 'var(--ok)', text: '#111', label: qn(q.target.pc), cls: 'flash-ok' });
     }
   } else if (q.target) {
     if (q.mode === 'interval' && q.root) {
@@ -572,7 +602,7 @@ function renderAnswers() {
       .map((iv) => `<button data-ans="${iv}">${intervalName(iv)}</button>`).join('');
   } else {
     const pcs = S.quizNotes === 'natural' ? NATURAL : Array.from({ length: 12 }, (_, i) => i);
-    box.innerHTML = pcs.map((pc) => `<button data-ans="${pc}">${noteName(pc, useFlat())}</button>`).join('');
+    box.innerHTML = pcs.map((pc) => `<button data-ans="${pc}">${qn(pc)}</button>`).join('');
   }
 }
 
@@ -617,7 +647,7 @@ $('#quizAnswers').addEventListener('click', (e) => {
   } else {
     const pc = quiz.target.midi % 12;
     playNote(quiz.target.midi);
-    if (ans === pc) { b.classList.add('ok'); correct(`正解！ ${noteName(pc, useFlat())}`); }
+    if (ans === pc) { b.classList.add('ok'); correct(`正解！ ${qn(pc)}`); }
     else { b.classList.add('ng'); wrong('ちがいます、もう一度'); }
   }
 });
@@ -637,12 +667,12 @@ function findHit(key, midi) {
     t.found.add(key);
     quiz.wrong = null;
     const left = t.positions.size - t.found.size;
-    if (left === 0) correct(`${noteName(t.pc, useFlat())} を全部見つけました！`);
-    else { setPrompt(`${noteName(t.pc, useFlat())} をすべてタップ（残り ${left}）`, 'ok'); renderBoard(); }
+    if (left === 0) correct(`${qn(t.pc)} を全部見つけました！`);
+    else { setPrompt(`${qn(t.pc)} をすべてタップ（残り ${left}）`, 'ok'); renderBoard(); }
   } else {
     const [s, f] = key.split(':').map(Number);
     quiz.wrong = { s, f };
-    wrong(`それは ${noteName(midi % 12, useFlat())}（残り ${t.positions.size - t.found.size}）`);
+    wrong(`それは ${qn(midi % 12)}（残り ${t.positions.size - t.found.size}）`);
     renderBoard();
   }
 }
@@ -652,9 +682,9 @@ function quizPianoAnswer(midi) {
   if (quiz.mode !== 'keys' || performance.now() < quiz.lockUntil) return;
   const ok = midi === quiz.target.midi;
   const okOctave = midi % 12 === quiz.target.midi % 12;
-  quiz.pianoMarks = new Map([[midi, { fill: ok ? 'var(--ok)' : okOctave ? '#ffd166' : 'var(--ng)', text: '#111', label: noteName(midi % 12, useFlat()) }]]);
-  if (ok) correct(`正解！ ${midiToName(midi, useFlat())}`);
-  else if (okOctave) { quiz.pianoMarks.set(quiz.target.midi, { fill: 'var(--ok)', text: '#111', label: '○' }); correct(`音名は正解（実際の高さは ${midiToName(quiz.target.midi, useFlat())}）`); }
+  quiz.pianoMarks = new Map([[midi, { fill: ok ? 'var(--ok)' : okOctave ? '#ffd166' : 'var(--ng)', text: '#111', label: qn(midi % 12) }]]);
+  if (ok) correct(`正解！ ${qmn(midi)}`);
+  else if (okOctave) { quiz.pianoMarks.set(quiz.target.midi, { fill: 'var(--ok)', text: '#111', label: '○' }); correct(`音名は正解（実際の高さは ${qmn(quiz.target.midi)}）`); }
   else wrong('ちがいます、もう一度');
   renderPiano();
 }
@@ -675,14 +705,14 @@ function quizMicInput(det) {
       return S.tuning[s] + f === midi && !quiz.target.found.has(k);
     });
     if (hit) findHit(hit, midi);
-    else if (midi % 12 !== quiz.target.pc) wrong(`いまの音は ${noteName(midi % 12, useFlat())}`);
+    else if (midi % 12 !== quiz.target.pc) wrong(`いまの音は ${qn(midi % 12)}`);
   } else if (quiz.mode === 'interval') {
     if (midi === quiz.target.midi) correct('正解！その音です');
-    else wrong(`いまの音は ${midiToName(midi, useFlat())}`);
+    else wrong(`いまの音は ${qmn(midi)}`);
   } else if (midi % 12 === quiz.target.midi % 12) {
-    correct(`正解！ ${noteName(midi % 12, useFlat())}`);
+    correct(`正解！ ${qn(midi % 12)}`);
   } else {
-    wrong(`いまの音は ${noteName(midi % 12, useFlat())}`);
+    wrong(`いまの音は ${qn(midi % 12)}`);
   }
 }
 
@@ -792,7 +822,7 @@ function updateTuner(det) {
     $('#tunerNeedle').style.left = '50%';
     return;
   }
-  note.textContent = midiToName(det.midi, useFlat());
+  note.textContent = xmn(det.midi);
   note.classList.toggle('in-tune', Math.abs(det.cents) <= 5);
   $('#tunerFreq').textContent = `${det.freq.toFixed(1)} Hz`;
   $('#tunerCents').textContent = `${det.cents > 0 ? '+' : ''}${det.cents} cent`;
@@ -801,7 +831,7 @@ function updateTuner(det) {
 
 function renderTunerStrings() {
   $('#tunerStrings').innerHTML = S.tuning.map((m, i) =>
-    `<button class="btn" data-ref="${m}" title="基準音を鳴らす">${S.tuning.length - i}弦 ${midiToName(m, useFlat())}</button>`).reverse().join('');
+    `<button class="btn" data-ref="${m}" title="基準音を鳴らす">${S.tuning.length - i}弦 ${xmn(m)}</button>`).reverse().join('');
 }
 $('#tunerStrings').addEventListener('click', (e) => {
   const b = e.target.closest('[data-ref]');
@@ -828,7 +858,7 @@ function syncSettingsForm() {
 
 function renderTuningEdit() {
   $('#tuningEdit').innerHTML = S.tuning.map((m, s) =>
-    `<span class="ts" title="${S.tuning.length - s}弦"><button type="button" data-tune="${s}" data-d="-1">−</button><span>${midiToName(m, useFlat())}</span><button type="button" data-tune="${s}" data-d="1">＋</button></span>`).join('');
+    `<span class="ts" title="${S.tuning.length - s}弦"><button type="button" data-tune="${s}" data-d="-1">−</button><span>${xmn(m)}</span><button type="button" data-tune="${s}" data-d="1">＋</button></span>`).join('');
 }
 
 $('#settingsBtn').addEventListener('click', () => { syncSettingsForm(); dlg.showModal(); });
