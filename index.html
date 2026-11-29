@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>指板くん</title>
+  <meta name="description" content="ギターの指板を見て・弾いて覚える練習アプリ">
+  <meta name="theme-color" content="#14161c">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">♪</span>指板くん</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab is-active" data-tab="explore" role="tab">指板</button>
+      <button class="tab" data-tab="train" role="tab">トレーニング</button>
+      <button class="tab" data-tab="tuner" role="tab">チューナー</button>
+    </nav>
+    <div class="topbar-right">
+      <button id="micBtn" class="icon-btn" title="マイク入力（弾いた音を指板に表示）" aria-pressed="false">🎤</button>
+      <button id="settingsBtn" class="icon-btn" title="設定">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 指板タブ -->
+    <section class="panel" data-panel="explore">
+      <div class="row">
+        <span class="row-label">キー</span>
+        <div id="rootBtns" class="seg seg-wrap"></div>
+      </div>
+      <div class="row">
+        <div class="seg" id="kindSeg">
+          <button data-kind="scale" class="is-on">スケール</button>
+          <button data-kind="chord">コード</button>
+        </div>
+        <select id="itemSelect" aria-label="スケール／コードの種類"></select>
+        <button id="playUpBtn" class="btn" title="上行で鳴らす">▶ 鳴らす</button>
+        <button id="strumBtn" class="btn" title="同時に鳴らす">ジャラン</button>
+      </div>
+      <div class="row">
+        <span class="row-label">表示</span>
+        <div class="seg" id="labelSeg">
+          <button data-label="note" class="is-on">音名</button>
+          <button data-label="interval">度数</button>
+          <button data-label="none">なし</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="outsideChk">スケール外の音も表示</label>
+        <label class="chk"><input type="checkbox" id="linesChk">同じ高さの音を線で結ぶ</label>
+        <label class="chk"><input type="checkbox" id="octLinesChk">オクターブを線で結ぶ</label>
+      </div>
+      <div class="row">
+        <span class="row-label">操作</span>
+        <div class="seg" id="toolSeg">
+          <button data-tool="play" class="is-on" title="タップで音を鳴らす">演奏</button>
+          <button data-tool="focus" title="タップした音名を注目させる（右クリックでも可）">注目</button>
+        </div>
+        <div class="seg" id="dimSeg" title="注目していない音の見せ方">
+          <button data-dim="dim" class="is-on">他を暗く</button>
+          <button data-dim="hide">他を隠す</button>
+        </div>
+        <button id="clearFocusBtn" class="btn btn-ghost">注目を解除</button>
+        <button id="shiftDownBtn" class="btn btn-ghost" title="キーを半音下げる">♭ 半音↓</button>
+        <button id="shiftUpBtn" class="btn btn-ghost" title="キーを半音上げる">♯ 半音↑</button>
+      </div>
+    </section>
+
+    <!-- トレーニングタブ -->
+    <section class="panel" data-panel="train" hidden>
+      <div class="row">
+        <span class="row-label">種目</span>
+        <div class="seg seg-wrap" id="quizModeSeg">
+          <button data-mode="name" class="is-on" title="光った位置の音名を答える">音名当て</button>
+          <button data-mode="find" title="指定された音をすべて見つける">位置探し</button>
+          <button data-mode="interval" title="R から見た度数を答える">度数当て</button>
+          <button data-mode="keys" title="指板の音を鍵盤で答える">鍵盤で答える</button>
+        </div>
+      </div>
+      <div class="row">
+        <span class="row-label">範囲</span>
+        <select id="quizRange" aria-label="出題範囲">
+          <option value="0-5">0〜5フレット</option>
+          <option value="0-12" selected>0〜12フレット</option>
+          <option value="5-12">5〜12フレット</option>
+          <option value="12-24">12フレット以上</option>
+          <option value="all">指板全体</option>
+        </select>
+        <select id="quizNotes" aria-label="出題する音">
+          <option value="natural">幹音のみ（C D E F G A B）</option>
+          <option value="all">全12音</option>
+        </select>
+        <select id="quizTimer" aria-label="制限時間">
+          <option value="0">時間制限なし</option>
+          <option value="60">60秒タイムアタック</option>
+          <option value="120">120秒タイムアタック</option>
+        </select>
+        <label class="chk"><input type="checkbox" id="quizMicChk">ギターを弾いて答える</label>
+        <button id="quizStartBtn" class="btn btn-primary">スタート</button>
+      </div>
+      <div class="quiz-status">
+        <div id="quizPrompt" class="quiz-prompt">種目を選んで「スタート」を押してください</div>
+        <div class="quiz-stats">
+          <span>正解 <b id="quizScore">0</b></span>
+          <span>連続 <b id="quizStreak">0</b></span>
+          <span>ミス <b id="quizMiss">0</b></span>
+          <span id="quizTimeWrap" hidden>残り <b id="quizTime">0</b>秒</span>
+          <span>ベスト <b id="quizBest">-</b></span>
+        </div>
+      </div>
+      <div id="quizAnswers" class="answers"></div>
+    </section>
+
+    <!-- チューナータブ -->
+    <section class="panel" data-panel="tuner" hidden>
+      <div class="tuner">
+        <div class="tuner-note" id="tunerNote">--</div>
+        <div class="tuner-meter" aria-hidden="true">
+          <div class="tuner-scale"><span>-50</span><span>0</span><span>+50</span></div>
+          <div class="tuner-bar"><div class="tuner-needle" id="tunerNeedle"></div><div class="tuner-center"></div></div>
+        </div>
+        <div class="tuner-info"><span id="tunerFreq">-- Hz</span> / <span id="tunerCents">-- cent</span></div>
+        <div id="tunerStrings" class="tuner-strings"></div>
+        <p class="hint">ヘッダーの 🎤 でマイクをオンにしてください。弾いた音は、どのタブでも指板上に光って表示されます。</p>
+      </div>
+    </section>
+
+    <div class="board-wrap">
+      <div id="fretboard" class="fretboard"></div>
+    </div>
+
+    <div class="info-row">
+      <div id="setTitle" class="set-title"></div>
+      <div id="setChips" class="chips"></div>
+    </div>
+
+    <div class="lower">
+      <div class="piano-wrap">
+        <div id="piano" class="piano"></div>
+      </div>
+      <div class="side" id="explorerSide">
+        <div class="side-block">
+          <div class="side-title">ダイアトニックコード（このキーのメジャー）</div>
+          <div id="diatonicBtns" class="seg seg-wrap"></div>
+        </div>
+        <div class="side-block">
+          <div class="side-title">コード進行を流す</div>
+          <div class="row tight">
+            <select id="progSelect" aria-label="コード進行"></select>
+            <label class="num">BPM <input type="number" id="progBpm" min="40" max="240" value="90"></label>
+            <button id="progBtn" class="btn">▶ 再生</button>
+          </div>
+          <div id="progNow" class="prog-now"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <dialog id="settingsDlg">
+    <form method="dialog" class="dlg">
+      <h2>設定</h2>
+      <div class="dlg-grid">
+        <label>チューニング
+          <select id="tuningSelect"></select>
+        </label>
+        <div class="tuning-edit" id="tuningEdit"></div>
+        <label>フレット数
+          <select id="fretsSelect">
+            <option>12</option><option>15</option><option>17</option><option>19</option><option>22</option><option>24</option>
+          </select>
+        </label>
+        <label>テーマ
+          <select id="themeSelect">
+            <option value="dark">ダーク</option>
+            <option value="light">ライト</option>
+          </select>
+        </label>
+        <label>色分け
+          <select id="colorSelect">
+            <option value="interval">度数ごとに色分け</option>
+            <option value="root">ルートだけ強調</option>
+          </select>
+        </label>
+        <label>臨時記号
+          <select id="accSelect">
+            <option value="sharp">♯ で表記</option>
+            <option value="flat">♭ で表記</option>
+          </select>
+        </label>
+        <label class="chk"><input type="checkbox" id="tensionChk">コードのテンションを 9・11・13 で表記</label>
+        <label class="chk"><input type="checkbox" id="leftyChk">左利き（指板を左右反転）</label>
+        <label class="chk"><input type="checkbox" id="inlayChk">ポジションマークを表示</label>
+        <label class="chk"><input type="checkbox" id="fretNumChk">フレット番号を表示</label>
+        <label>音量
+          <input type="range" id="volRange" min="0" max="1" step="0.05">
+        </label>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" id="resetBtn" class="btn btn-ghost">初期設定に戻す</button>
+        <button class="btn btn-primary" value="close">閉じる</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
