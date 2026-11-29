@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- /head-wrapper -->
+<title>ジャズ指板トレーナー</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=JetBrains+Mono:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: one-column workbench — tabs, a control strip, then the fretboard as the object you practise on, feedback underneath */
+:root {
+  --bg: #e9edf2;
+  --surface: #ffffff;
+  --ink: #141a22;
+  --muted: #586373;
+  --line: #d3d9e1;
+  --accent: #1f58c9;
+  --accent-ink: #ffffff;
+  --ok: #1e9a55;
+  --bad: #d63f2b;
+  --on-fill: #ffffff;
+
+  /* the instrument itself: same in both themes */
+  --wood: #3a2419;
+  --fret: #c9cdd3;
+  --str: #e6dece;
+  --inlay: #efe6d2;
+  --nut: #f3ecdc;
+  --c-root: #e2513b;
+  --c-third: #f2b632;
+  --c-fifth: #3b9fd6;
+  --c-seventh: #9b74e2;
+  --c-tension: #3fae73;
+  --on-mark: #ffffff;
+  --on-third: #2a1b03;
+
+  --f-display: "Bricolage Grotesque", "Zen Kaku Gothic New", system-ui, sans-serif;
+  --f-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10141a; --surface: #192029; --ink: #e6eaf0; --muted: #96a1ae; --line: #2b3440;
+    --accent: #6fa0ff; --accent-ink: #0b1220; --ok: #23874d; --bad: #c7432f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10141a; --surface: #192029; --ink: #e6eaf0; --muted: #96a1ae; --line: #2b3440;
+  --accent: #6fa0ff; --accent-ink: #0b1220; --ok: #23874d; --bad: #c7432f;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap {
+  max-width: 1180px; margin: 0 auto; display: grid; gap: 16px;
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
+.brand { display: grid; gap: 2px; }
+.eyebrow { font: 500 .72rem/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; font: 700 1.7rem/1.15 var(--f-display); text-wrap: balance; }
+nav.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+nav.tabs a { padding: 6px 14px; border-radius: 999px; color: var(--muted); text-decoration: none; font-weight: 700; font-size: .9rem; }
+nav.tabs a[aria-current="page"] { background: var(--ink); color: var(--bg); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
+.controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; }
+.field { display: grid; gap: 3px; font-size: .75rem; color: var(--muted); font-weight: 500; min-width: 0; }
+select, input[type="number"] {
+  font: inherit; font-size: .92rem; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 100%;
+}
+input[type="range"] { accent-color: var(--accent); width: 120px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { padding: 6px 11px; font-size: .86rem; font-weight: 500; color: var(--ink); cursor: pointer; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: .86rem; padding-block: 6px; cursor: pointer; }
+.chk input { accent-color: var(--accent); width: 16px; height: 16px; }
+.btn {
+  font: inherit; font-size: .9rem; font-weight: 700; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 14px; cursor: pointer;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.boardwrap { overflow-x: auto; border-radius: 10px; background: var(--bg); }
+svg.board { display: block; width: 100%; min-width: 760px; height: auto; -webkit-tap-highlight-color: transparent; user-select: none; }
+.wood { fill: var(--wood); }
+.fret { stroke: var(--fret); stroke-width: 2.5; }
+.nut { fill: var(--nut); }
+.str { stroke: var(--str); }
+.inlay { fill: var(--inlay); opacity: .5; }
+.fnum { fill: var(--muted); font: 500 12px var(--f-mono); text-anchor: middle; }
+.fnum.mk { fill: var(--ink); font-weight: 700; }
+.snum { fill: var(--muted); font: 500 11px var(--f-mono); text-anchor: middle; }
+.win { fill: var(--accent); fill-opacity: .14; stroke: var(--accent); stroke-width: 2; }
+.off { fill: var(--bg); fill-opacity: .55; }
+.hit { fill: transparent; cursor: pointer; }
+.hit:hover { fill: var(--nut); fill-opacity: .12; }
+.m { --mc: var(--c-tension); }
+.m.c-root { --mc: var(--c-root); }
+.m.c-third { --mc: var(--c-third); }
+.m.c-fifth { --mc: var(--c-fifth); }
+.m.c-seventh { --mc: var(--c-seventh); }
+.m.c-ok { --mc: var(--ok); }
+.m.c-bad { --mc: var(--bad); }
+.m.c-target, .m.c-plain { --mc: var(--nut); }
+.m circle { fill: var(--mc); stroke: var(--wood); stroke-width: 2; }
+.m text { font: 700 11px var(--f-mono); text-anchor: middle; fill: var(--on-mark); }
+.m.c-third text, .m.c-target text, .m.c-plain text { fill: var(--on-third); }
+.m.dim { opacity: .2; }
+.m.ghost circle { fill: var(--wood); stroke: var(--mc); stroke-width: 2; stroke-dasharray: 4 3; }
+.m.ghost text { fill: var(--mc); }
+.m.common circle { stroke: var(--nut); stroke-width: 3.5; }
+.m.on circle { stroke: var(--nut); stroke-width: 5; }
+.m.c-target circle { stroke: var(--accent); stroke-width: 3; animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { stroke-width: 7; } }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .82rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.tip { margin: 0; font-size: .88rem; color: var(--muted); max-width: 72ch; }
+.tip b { color: var(--ink); }
+
+/* quiz */
+.prompt-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+.prompt { font: 700 1.5rem/1.3 var(--f-display); }
+.prompt .nn { font-family: var(--f-mono); color: var(--accent); }
+.feedback { font-weight: 700; min-height: 1.6em; }
+.feedback.ok { color: var(--ok); }
+.feedback.bad { color: var(--bad); }
+.answers { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.answers button {
+  font: 700 .9rem/1.15 var(--f-mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 8px 2px; cursor: pointer; min-height: 48px; white-space: pre-line;
+}
+.answers button.blk { background: var(--surface); }
+.answers button:hover { border-color: var(--accent); }
+.answers button.good { background: var(--ok); color: var(--on-fill); border-color: var(--ok); }
+.answers button.wrong { background: var(--bad); color: var(--on-fill); border-color: var(--bad); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; font-size: .85rem; color: var(--muted); }
+.stats b { font: 700 1.15rem var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.heat { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
+.heat div { border-radius: 6px; padding: 5px 2px; text-align: center; font: 500 .7rem/1.25 var(--f-mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.heat div.has { color: var(--on-fill); border-color: transparent; }
+.heat small { display: block; opacity: .85; }
+.strings { display: inline-flex; gap: 4px; }
+.strings label { display: grid; place-items: center; width: 34px; height: 32px; border: 1px solid var(--line); border-radius: 8px; font: 700 .85rem var(--f-mono); cursor: pointer; background: var(--bg); color: var(--muted); }
+.strings input { position: absolute; opacity: 0; pointer-events: none; }
+.strings input:checked + span { color: var(--accent-ink); }
+.strings label:has(input:checked) { background: var(--accent); border-color: var(--accent); }
+.strings label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* changes */
+.transport { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.transport .btns { display: flex; gap: 6px; }
+.now { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.now .sym { font: 700 2.2rem/1 var(--f-display); }
+.now .rn { font: 500 .95rem var(--f-mono); color: var(--muted); }
+.next { font-size: .9rem; color: var(--muted); }
+.next b { font-family: var(--f-mono); color: var(--ink); }
+.beats { display: flex; gap: 6px; align-items: center; }
+.beats i { width: 12px; height: 12px; border-radius: 50%; background: var(--line); display: inline-block; }
+.beats i.on { background: var(--accent); }
+.beats span { font: 500 .8rem var(--f-mono); color: var(--muted); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; display: grid; gap: 0; text-align: left; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.chip b { font: 700 .92rem var(--f-mono); }
+.chip small { font: 500 .7rem var(--f-mono); color: var(--muted); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.chip.on small { color: var(--accent-ink); }
+.sym sup, .chip sup, .next sup, .prompt sup { font-size: .6em; line-height: 0; margin-left: 1px; }
+.numtag { display: inline-block; padding: 0 .35em; border: 2px solid var(--accent); border-radius: 6px; line-height: 1.25; }
+.legend .numnote { color: var(--ink); font-weight: 500; }
+.prompt .ref { font: 500 .9rem var(--f-mono); color: var(--muted); margin-left: 6px; }
+.bpmval { font: 700 .95rem var(--f-mono); color: var(--ink); min-width: 3ch; display: inline-block; font-variant-numeric: tabular-nums; }
+
+.forms { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+.form-chip { font: inherit; display: grid; text-align: left; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.form-chip b { font: 700 1.05rem var(--f-display); }
+.form-chip small { font: 500 .7rem var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.form-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.form-chip.on small { color: var(--accent-ink); }
+.answers.five { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 520px; }
+.answers.five button { font: 700 1.2rem var(--f-display); }
+.stats b.weak { font: 700 .92rem var(--f-body); }
+.heat.four { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 440px; }
+.gl { stroke: var(--nut); stroke-width: 3; stroke-linecap: round; }
+.glh { fill: var(--nut); }
+.lines { display: grid; gap: 6px; }
+.gline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: 500 .85rem var(--f-mono); }
+.gline .gl-name { font: 700 .75rem var(--f-body); color: var(--muted); margin-right: 4px; }
+.gn { padding: 2px 7px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); }
+.gn small { margin-left: 3px; color: var(--muted); font-size: .7rem; }
+.gn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.gn.on small { color: var(--accent-ink); }
+.ga { color: var(--muted); font-size: .75rem; }
+details.guide { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+details.guide summary { cursor: pointer; font-weight: 700; }
+details.guide ol { margin: 10px 0 4px; padding-left: 1.3em; display: grid; gap: 6px; max-width: 72ch; }
+
+@media (max-width: 720px) {
+  .answers, .heat { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  nav.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; border-radius: 12px; }
+  nav.tabs a { text-align: center; padding: 7px 2px; font-size: .8rem; border-radius: 8px; white-space: nowrap; }
+  h1 { font-size: 1.4rem; }
+  .now .sym { font-size: 1.8rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+<!-- head-wrapper -->
+</head>
+<body>
+<!-- /body-wrapper -->
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="eyebrow">Standard tuning · E A D G B E · 15 frets</span>
+      <h1>ジャズ指板トレーナー</h1>
+    </div>
+    <nav class="tabs" aria-label="モード">
+      <a href="#board" data-view="board">指板ビューア</a>
+      <a href="#caged" data-view="caged">CAGED</a>
+      <a href="#quiz" data-view="quiz">音名クイズ</a>
+      <a href="#changes" data-view="changes">コード進行</a>
+    </nav>
+  </header>
+
+  <!-- ============ 指板ビューア ============ -->
+  <section id="v-board" class="panel view">
+    <div class="controls">
+      <label class="field">ルート<select id="b-root"></select></label>
+      <label class="field">スケール / アルペジオ<select id="b-shape"></select></label>
+      <label class="field">ポジション<select id="b-win"></select></label>
+      <div class="field">表示
+        <div class="seg">
+          <input type="radio" name="b-label" id="b-label-deg" value="deg" checked><label for="b-label-deg">度数</label>
+          <input type="radio" name="b-label" id="b-label-note" value="note"><label for="b-label-note">音名</label>
+          <input type="radio" name="b-label" id="b-label-num" value="num"><label for="b-label-num">数字</label>
+        </div>
+      </div>
+      <label class="field" id="b-keyfield" hidden>数字の基準 (1 =)<select id="b-key"></select></label>
+      <label class="chk"><input type="checkbox" id="b-guide">3度・7度を強調</label>
+      <button class="btn primary" id="b-play" type="button">▶ ポジション内を上行</button>
+    </div>
+    <div class="boardwrap"><svg class="board" id="b-svg" role="img" aria-label="ギター指板"></svg></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--c-root)"></i>ルート</span>
+      <span><i style="background:var(--c-third)"></i>3度</span>
+      <span><i style="background:var(--c-fifth)"></i>5度</span>
+      <span><i style="background:var(--c-seventh)"></i>7度</span>
+      <span><i style="background:var(--c-tension)"></i>テンション・その他</span>
+      <span class="numnote" id="b-numnote" hidden>数字は「1 =」で選んだ音が基準、色はルートから見た役割</span>
+    </div>
+    <p class="tip">まずは <b>5フレット幅の1ポジション</b> に絞り、ルート・3度・5度・7度の場所を度数で言えるようにします。次に「音名」に切り替え、同じ形を別のキーへ動かすと、形と音名が結びつきます。押さえた場所をタップすると音が鳴ります。</p>
+  </section>
+
+  <!-- ============ CAGED ============ -->
+  <section id="v-caged" class="panel view" hidden>
+    <div class="controls">
+      <div class="field">モード
+        <div class="seg">
+          <input type="radio" name="k-mode" id="k-mode-view" value="view" checked><label for="k-mode-view">見る</label>
+          <input type="radio" name="k-mode" id="k-mode-shape" value="shape"><label for="k-mode-shape">形は？</label>
+          <input type="radio" name="k-mode" id="k-mode-find" value="find"><label for="k-mode-find">押さえる</label>
+        </div>
+      </div>
+      <label class="field k-viewonly">キー<select id="k-root"></select></label>
+      <div class="field">コード
+        <div class="seg">
+          <input type="radio" name="k-q" id="k-q-maj" value="maj" checked><label for="k-q-maj">メジャー</label>
+          <input type="radio" name="k-q" id="k-q-min" value="min"><label for="k-q-min">マイナー</label>
+        </div>
+      </div>
+      <label class="field k-viewonly">重ねて表示<select id="k-over"></select></label>
+      <div class="field">表示
+        <div class="seg">
+          <input type="radio" name="k-label" id="k-label-deg" value="deg" checked><label for="k-label-deg">度数</label>
+          <input type="radio" name="k-label" id="k-label-note" value="note"><label for="k-label-note">音名</label>
+        </div>
+      </div>
+    </div>
+    <div class="transport k-viewonly">
+      <div class="btns">
+        <button class="btn" id="k-prev" type="button" aria-label="下の形へ">◀</button>
+        <button class="btn" id="k-next" type="button" aria-label="上の形へ">▶</button>
+      </div>
+      <div class="forms" id="k-forms"></div>
+      <button class="btn primary" id="k-cycle" type="button">▶ 5つの形を順に鳴らす</button>
+    </div>
+    <div class="k-quizonly" hidden>
+      <div class="prompt-row">
+        <div class="prompt" id="k-prompt" aria-live="polite">　</div>
+        <div class="feedback" id="k-feedback" aria-live="polite"></div>
+        <label class="chk"><input type="checkbox" class="focus-chk">苦手を多めに出す</label>
+        <button class="btn" id="k-skip" type="button">スキップ</button>
+      </div>
+    </div>
+    <div class="answers five k-shapeonly" id="k-answers" hidden></div>
+    <div class="boardwrap"><svg class="board" id="k-svg" role="img" aria-label="ギター指板"></svg></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--c-root)"></i>ルート</span>
+      <span><i style="background:var(--c-third)"></i>3度</span>
+      <span><i style="background:var(--c-fifth)"></i>5度</span>
+      <span><i style="background:var(--c-seventh)"></i>7度</span>
+      <span><i style="background:var(--c-tension)"></i>テンション・その他</span>
+      <span><i style="background:var(--muted);box-shadow:0 0 0 2px var(--nut) inset"></i>コードフォームの音</span>
+    </div>
+    <div class="stats k-quizonly" id="k-stats" hidden></div>
+    <p class="tip" id="k-tip">開放コードの <b>C・A・G・E・D の形</b> を平行移動すると、1つのコードが指板上で5つの形としてつながります(順番は常に C→A→G→E→D→C…)。まず1つのキーで5つの形を低い方から順に押さえ、各形のルートがどの弦にあるかを言えるようにします。次に「重ねて表示」でアルペジオやスケールを出し、その形の枠の中で弾けるようにします。</p>
+  </section>
+
+  <!-- ============ 音名クイズ ============ -->
+  <section id="v-quiz" class="panel view" hidden>
+    <div class="controls">
+      <div class="field">モード
+        <div class="seg">
+          <input type="radio" name="q-mode" id="q-mode-name" value="name" checked><label for="q-mode-name">この音は？</label>
+          <input type="radio" name="q-mode" id="q-mode-find" value="find"><label for="q-mode-find">弦で探す</label>
+          <input type="radio" name="q-mode" id="q-mode-all" value="all"><label for="q-mode-all">全部探す</label>
+          <input type="radio" name="q-mode" id="q-mode-interval" value="interval"><label for="q-mode-interval">度数は？</label>
+        </div>
+      </div>
+      <div class="field" id="q-ansfield">答え方
+        <div class="seg">
+          <input type="radio" name="q-ans" id="q-ans-name" value="name" checked><label for="q-ans-name">音名</label>
+          <input type="radio" name="q-ans" id="q-ans-num" value="num"><label for="q-ans-num">数字</label>
+        </div>
+      </div>
+      <label class="field" id="q-reffield" hidden>数字の基準 (1 =)<select id="q-ref"></select></label>
+      <div class="field">出題する弦
+        <div class="strings" id="q-strings"></div>
+      </div>
+      <label class="field">フレット範囲
+        <select id="q-max">
+          <option value="5">開放〜5フレット</option>
+          <option value="12" selected>開放〜12フレット</option>
+          <option value="15">開放〜15フレット</option>
+        </select>
+      </label>
+      <label class="chk"><input type="checkbox" class="focus-chk">苦手を多めに出す</label>
+      <button class="btn" id="q-skip" type="button">スキップ</button>
+      <button class="btn" id="q-reset" type="button">このモードの記録をリセット</button>
+    </div>
+    <div class="prompt-row">
+      <div class="prompt" id="q-prompt" aria-live="polite">　</div>
+      <div class="feedback" id="q-feedback" aria-live="polite"></div>
+    </div>
+    <div class="answers" id="q-answers"></div>
+    <div class="boardwrap"><svg class="board" id="q-svg" role="img" aria-label="ギター指板"></svg></div>
+    <div class="stats" id="q-stats"></div>
+    <div class="heat" id="q-heat" aria-label="音名ごとの正解率"></div>
+    <p class="tip">1日5分、最初は弦を1〜2本に絞り、正解率が90%を超えたら弦を増やします。<b>全部探す</b> は1つの音を全弦で見つける練習で、指板全体の地図づくりに効きます。<b>度数は？</b> はルートからの距離を形で覚える練習で、アドリブで「今のコードの3度はどこ？」に即答する力になります(答えると2音が鳴るので耳も鍛えられます)。答える前に音名を声に出すと定着が速くなります。</p>
+  </section>
+
+  <!-- ============ コード進行 ============ -->
+  <section id="v-changes" class="panel view" hidden>
+    <div class="controls">
+      <div class="field">練習
+        <div class="seg">
+          <input type="radio" name="c-mode" id="c-mode-view" value="view" checked><label for="c-mode-view">見る</label>
+          <input type="radio" name="c-mode" id="c-mode-tap" value="tap"><label for="c-mode-tap">タップで答える</label>
+        </div>
+      </div>
+      <label class="field">進行<select id="c-prog"></select></label>
+      <label class="field">キー<select id="c-key"></select></label>
+      <label class="field">テンポ <span><span class="bpmval" id="c-bpmval">100</span> BPM</span><input type="range" id="c-bpm" min="40" max="240" step="2" value="100"></label>
+      <label class="field">ポジション<select id="c-win"></select></label>
+    </div>
+    <div class="controls">
+      <label class="field c-viewonly">表示する音
+        <select id="c-show">
+          <option value="tones">コードトーン (アルペジオ)</option>
+          <option value="guide">ガイドトーン (3度・7度)</option>
+          <option value="shellmix">シェル・ボイシング (6弦/5弦ルートを使い分け)</option>
+          <option value="shell6">シェル・ボイシング (6弦ルート)</option>
+          <option value="shell5">シェル・ボイシング (5弦ルート)</option>
+          <option value="drop2a">ドロップ2 (1〜4弦)</option>
+          <option value="drop2b">ドロップ2 (2〜5弦)</option>
+          <option value="drop2c">ドロップ2 (3〜6弦)</option>
+        </select>
+      </label>
+      <label class="field c-taponly" hidden>出題する音
+        <select id="c-targets">
+          <option value="all">ルート・3度・5度・7度</option>
+          <option value="guide">3度・7度だけ</option>
+        </select>
+      </label>
+      <div class="field">表示
+        <div class="seg">
+          <input type="radio" name="c-label" id="c-label-deg" value="deg" checked><label for="c-label-deg">度数</label>
+          <input type="radio" name="c-label" id="c-label-note" value="note"><label for="c-label-note">音名</label>
+          <input type="radio" name="c-label" id="c-label-num" value="num"><label for="c-label-num">数字 (1=キー)</label>
+        </div>
+      </div>
+      <label class="chk c-viewonly"><input type="checkbox" id="c-line">ガイドトーン・ライン</label>
+      <label class="chk c-viewonly"><input type="checkbox" id="c-next" checked>次のコードを予告</label>
+      <label class="chk c-taponly" hidden><input type="checkbox" class="focus-chk">苦手を多めに出す</label>
+      <label class="chk"><input type="checkbox" id="c-metro" checked>メトロノーム</label>
+      <label class="chk"><input type="checkbox" id="c-sound" checked>コードを鳴らす</label>
+    </div>
+    <div class="transport">
+      <div class="btns">
+        <button class="btn" id="c-prev" type="button" aria-label="前のコード">◀</button>
+        <button class="btn primary" id="c-play" type="button">▶ スタート</button>
+        <button class="btn" id="c-fwd" type="button" aria-label="次のコード">▶▶</button>
+      </div>
+      <div class="now"><span class="sym" id="c-sym">Dm7</span><span class="rn" id="c-rn">ii7</span></div>
+      <div class="next" id="c-nextlbl"></div>
+      <div class="beats" id="c-beats"></div>
+    </div>
+    <div class="prompt-row c-taponly" hidden>
+      <div class="prompt" id="c-prompt" aria-live="polite">　</div>
+      <div class="feedback" id="c-feedback" aria-live="polite"></div>
+    </div>
+    <div class="chips" id="c-chips"></div>
+    <div class="lines" id="c-lines" hidden></div>
+    <div class="boardwrap"><svg class="board" id="c-svg" role="img" aria-label="ギター指板"></svg></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--c-root)"></i>ルート</span>
+      <span><i style="background:var(--c-third)"></i>3度</span>
+      <span><i style="background:var(--c-fifth)"></i>5度</span>
+      <span><i style="background:var(--c-seventh)"></i>7度 / 6度</span>
+      <span class="c-viewonly"><i style="border:2px dashed var(--muted)"></i>次のコードの音</span>
+      <span class="c-viewonly"><i style="background:var(--muted);box-shadow:0 0 0 2px var(--nut) inset"></i>共通音</span>
+      <span class="c-viewonly"><i style="background:var(--muted);box-shadow:0 0 0 3px var(--nut)"></i>ガイドトーン・ライン (矢印で次へ)</span>
+      <span class="numnote" id="c-numnote" hidden>数字はキーの主音 = 1、色はそのコードの中での役割</span>
+    </div>
+    <div class="stats c-taponly" id="c-stats" hidden></div>
+    <div class="heat four c-taponly" id="c-heat" hidden></div>
+    <div class="controls c-taponly" hidden><button class="btn" id="c-reset" type="button">タップ練習の記録をリセット</button></div>
+    <p class="tip c-viewonly">各コードの <b>3度と7度(ガイドトーン)</b> は、次のコードへ共通音か半音でつながります。<b>ガイドトーン・ライン</b> をONにすると、その動きを矢印と下の音列で表示します。「表示する音」をシェルやドロップ2にすると、前のコードから一番近い押さえ方を自動で選びます(ボイスリーディング)。①ガイドトーンだけ → ②アルペジオ → ③スケール、の順で進めます。スペースキーでスタート/ストップ。</p>
+    <p class="tip c-taponly" hidden>コードが鳴っている間に、指定された音を <b>ポジションの枠の中で</b> タップします。最初はテンポ60前後、ポジションを1つに固定して始めます。間違えやすい度数・反応が遅い度数は自動で多めに出ます。止めた状態でも、答えると次のコードへ進みます。</p>
+  </section>
+
+  <details class="guide">
+    <summary>1日20分の練習メニュー例</summary>
+    <ol>
+      <li><b>音名クイズ 5分</b>：今週は5弦と6弦だけ、など範囲を絞って反射で答えられるまで。</li>
+      <li><b>指板ビューア 5分</b>：1ポジションで maj7 / m7 / 7 / m7♭5 のアルペジオを度数を言いながら弾く。</li>
+      <li><b>CAGED 5分</b>(週に数回、指板ビューアと交代で)：1キーで5つの形を順に押さえ、「形は？」クイズで形の名前とルートの弦を即答できるように。</li>
+      <li><b>コード進行 10分</b>：ii–V–I をゆっくりのテンポで。ガイドトーン・ラインを見て弾く → 「タップで答える」で確認 → アルペジオ → スケールの順。慣れたらキーを4度ずつ(C→F→B♭…)動かす。</li>
+    </ol>
+  </details>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = (s) => document.querySelector(s);
+
+/* ---------------- theory ---------------- */
+const TUNING = [64, 59, 55, 50, 45, 40]; // string 1 (high E) .. string 6 (low E)
+const FRETS = 15;
+const LETTERS = "CDEFGAB";
+const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+const SHARP = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const FLAT  = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const ENH   = ["C","C♯\nD♭","D","D♯\nE♭","E","F","F♯\nG♭","G","G♯\nA♭","A","A♯\nB♭","B"];
+const ROOT_NAMES = ["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+const DEG_SEMI = { "1":0, "b2":1, "b9":1, "2":2, "9":2, "#9":3, "b3":3, "3":4, "4":5, "11":5,
+  "#4":6, "#11":6, "b5":6, "5":7, "#5":8, "b6":8, "b13":8, "6":9, "13":9, "bb7":9, "b7":10, "7":11 };
+
+const namePc = (n) => {
+  let pc = LETTER_PC[LETTERS.indexOf(n[0])];
+  for (const ch of n.slice(1)) {
+    if (ch === "♯") pc += 1; else if (ch === "♭") pc -= 1;
+    else if (ch === "𝄪") pc += 2; else if (ch === "𝄫") pc -= 2;
+  }
+  return ((pc % 12) + 12) % 12;
+};
+const degNum = (d) => +d.replace(/[^0-9]/g, "");
+const prettyDeg = (d) => d.replace(/b/g, "♭").replace(/#/g, "♯");
+function spell(rootName, semis, deg) {
+  const li = (LETTERS.indexOf(rootName[0]) + degNum(deg) - 1) % 7;
+  const pc = (namePc(rootName) + semis) % 12;
+  let diff = (((pc - LETTER_PC[li]) % 12) + 12) % 12;
+  if (diff > 6) diff -= 12;
+  if (diff === 2) return SHARP[pc];   // 𝄪 → 読みやすい異名同音
+  if (diff === -2) return FLAT[pc];   // 𝄫 → 読みやすい異名同音
+  const acc = { "0": "", "1": "♯", "-1": "♭" }[diff];
+  return acc === undefined ? FLAT[pc] : LETTERS[li] + acc;
+}
+// コードのルートは B♯ / E♯ / C♭ / F♭ を避けて一般的な表記に
+const chordRoot = (n) => ({ "B♯": "C", "E♯": "F", "C♭": "B", "F♭": "E" })[n] || n;
+function category(d) {
+  if (d === "1") return "root";
+  const n = degNum(d);
+  return n === 3 ? "third" : n === 5 ? "fifth" : n === 7 ? "seventh" : "tension";
+}
+const mk = (name, degs, extra = {}) => {
+  const d = degs.split(" ");
+  return Object.assign({ name, degs: d, semis: d.map((x) => DEG_SEMI[x]) }, extra);
+};
+
+const ARPS = {
+  maj7:  mk("maj7", "1 3 5 7", { suffix: "maj7", rn: "Δ7", minor: false }),
+  "7":   mk("7", "1 3 5 b7", { suffix: "7", rn: "7", minor: false }),
+  m7:    mk("m7", "1 b3 5 b7", { suffix: "m7", rn: "7", minor: true }),
+  m7b5:  mk("m7♭5", "1 b3 b5 b7", { suffix: "m7♭5", rn: "ø7", minor: true }),
+  dim7:  mk("dim7", "1 b3 b5 bb7", { suffix: "dim7", rn: "°7", minor: true }),
+  mMaj7: mk("m(maj7)", "1 b3 5 7", { suffix: "m(maj7)", rn: "Δ7", minor: true }),
+  "6":   mk("6", "1 3 5 6", { suffix: "6", rn: "6", minor: false }),
+  m6:    mk("m6", "1 b3 5 6", { suffix: "m6", rn: "6", minor: true }),
+  "7#5": mk("7♯5", "1 3 #5 b7", { suffix: "7♯5", rn: "7♯5", minor: false }),
+};
+
+const GROUPS = [
+  { label: "アルペジオ", items: Object.keys(ARPS).map((k) => Object.assign({}, ARPS[k], { name: ARPS[k].name + " アルペジオ" })) },
+  { label: "メジャー・スケールのモード", items: [
+    mk("メジャー (アイオニアン)", "1 2 3 4 5 6 7"),
+    mk("ドリアン", "1 2 b3 4 5 6 b7"),
+    mk("フリジアン", "1 b2 b3 4 5 b6 b7"),
+    mk("リディアン", "1 2 3 #4 5 6 7"),
+    mk("ミクソリディアン", "1 2 3 4 5 6 b7"),
+    mk("エオリアン (ナチュラル・マイナー)", "1 2 b3 4 5 b6 b7"),
+    mk("ロクリアン", "1 b2 b3 4 b5 b6 b7"),
+  ]},
+  { label: "ジャズでよく使う", items: [
+    mk("メロディック・マイナー", "1 2 b3 4 5 6 7"),
+    mk("ハーモニック・マイナー", "1 2 b3 4 5 b6 7"),
+    mk("リディアン♭7", "1 2 3 #4 5 6 b7"),
+    mk("オルタード", "1 b9 #9 3 #11 b13 b7"),
+    mk("フリジアン・ドミナント (HMP5↓)", "1 b9 3 4 5 b13 b7"),
+    mk("ディミニッシュ (H-W)", "1 b9 #9 3 #11 5 13 b7"),
+    mk("ホールトーン", "1 9 3 #11 #5 b7"),
+    mk("ビバップ・ドミナント", "1 2 3 4 5 6 b7 7"),
+  ]},
+  { label: "ペンタトニック / ブルース", items: [
+    mk("メジャー・ペンタトニック", "1 2 3 5 6"),
+    mk("マイナー・ペンタトニック", "1 b3 4 5 b7"),
+    mk("ブルース", "1 b3 4 b5 5 b7"),
+  ]},
+];
+const ITEMS = GROUPS.flatMap((g) => g.items);
+
+const PROGS = [
+  { name: "ii–V–I (メジャー)", chords: [["2","m7",4],["5","7",4],["1","maj7",8]] },
+  { name: "ii–V–i (マイナー)", minor: true, chords: [["2","m7b5",4],["5","7",4],["1","m6",8]] },
+  { name: "I–vi–ii–V (循環)", chords: [["1","maj7",4],["6","m7",4],["2","m7",4],["5","7",4]] },
+  { name: "iii–VI–ii–V–I", chords: [["3","m7",4],["6","7",4],["2","m7",4],["5","7",4],["1","maj7",8]] },
+  { name: "ジャズ・ブルース (12小節)", chords: [["1","7",4],["4","7",4],["1","7",4],["5","m7",2],["1","7",2],
+      ["4","7",4],["#4","dim7",4],["1","7",4],["6","7",4],["2","m7",4],["5","7",4],["1","7",2],["6","7",2],["2","m7",2],["5","7",2]] },
+  { name: "マイナー・ブルース (12小節)", minor: true, chords: [["1","m7",16],["4","m7",8],["1","m7",8],["b6","7",4],["5","7",4],["1","m7",4],["5","7",4]] },
+  { name: "4度進行 (マイナー・キー)", minor: true, chords: [["4","m7",4],["b7","7",4],["b3","maj7",4],["b6","maj7",4],["2","m7b5",4],["5","7",4],["1","m6",8]] },
+];
+const ROMAN = ["I","II","III","IV","V","VI","VII"];
+// 数字表記 (キーの主音 = 1、メジャー・スケール基準)
+const MAJ = [0, 2, 4, 5, 7, 9, 11];
+const NUM_SHARP = ["1","♯1","2","♯2","3","4","♯4","5","♯5","6","♯6","7"];
+const NUM_FLAT  = ["1","♭2","2","♭3","3","4","♭5","5","♭6","6","♭7","7"];
+const NUM_ENH   = ["1","♯1\n♭2","2","♯2\n♭3","3","4","♯4\n♭5","5","♯5\n♭6","6","♯6\n♭7","7"];
+// 表記された音名 → キー基準の数字 (綴りの向きを保つ: B♭ in C → ♭7、F♯ in C → ♯4)
+function numOf(note, keyName) {
+  const li = (LETTERS.indexOf(note[0]) - LETTERS.indexOf(keyName[0]) + 7) % 7;
+  const rel = (namePc(note) - namePc(keyName) + 12) % 12;
+  let diff = ((rel - MAJ[li]) % 12 + 12) % 12;
+  if (diff > 6) diff -= 12;
+  if (diff === 0) return String(li + 1);
+  if (diff === 1) return "♯" + (li + 1);
+  if (diff === -1) return "♭" + (li + 1);
+  return diff > 0 ? NUM_SHARP[rel] : NUM_FLAT[rel];
+}
+const randNum = (k) => (NUM_SHARP[k] === NUM_FLAT[k] ? NUM_SHARP[k] : Math.random() < 0.5 ? NUM_SHARP[k] : NUM_FLAT[k]);
+const INTERVALS = ["1","♭2","2","♭3","3","4","♯4\n♭5","5","♭6","6","♭7","7"];
+
+/* ---------------- storage ---------------- */
+const STORE_KEY = "jazz-fretboard-v1";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { saved = {}; }
+function persist() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ focus: FOCUS.on, k: saved.k, b: { root: B.root, shape: B.shape, win: B.win, label: B.label, guide: B.guide, key: B.key }, q: { mode: Q.mode, strings: Q.strings, max: Q.max, stats: Q.stats, answer: Q.answer, ref: Q.ref },
+      c: { prog: C.prog, key: C.key, bpm: C.bpm, win: C.win, label: C.label, show: C.show, line: C.line, next: C.next, metro: C.metro, sound: C.sound,
+        mode: C.mode, targets: C.targets, tstats: C.tstats } }));
+  } catch (e) { /* storage unavailable */ }
+}
+
+/* ---------------- audio ---------------- */
+let ctx = null, master = null;
+const bufCache = new Map();
+function audio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = 0.7;
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(comp); comp.connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+function ksBuffer(midi) { // Karplus–Strong plucked string
+  if (bufCache.has(midi)) return bufCache.get(midi);
+  const sr = ctx.sampleRate, f = 440 * Math.pow(2, (midi - 69) / 12);
+  const N = Math.max(2, Math.floor(sr / f));
+  const len = Math.floor(sr * 1.8);
+  const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+  const ring = new Float32Array(N);
+  let prev = 0;
+  for (let i = 0; i < N; i++) { prev = prev * 0.45 + (Math.random() * 2 - 1) * 0.55; ring[i] = prev; }
+  let idx = 0;
+  for (let i = 0; i < len; i++) {
+    const nx = idx + 1 === N ? 0 : idx + 1, v = ring[idx];
+    d[i] = v; ring[idx] = (v + ring[nx]) * 0.4985; idx = nx;
+  }
+  const out = { buf, rate: f / (sr / (N + 0.5)) };
+  bufCache.set(midi, out);
+  return out;
+}
+function pluck(midi, when, gain = 0.55) {
+  const c = audio(); if (!c) return;
+  const { buf, rate } = ksBuffer(midi);
+  const t = when || c.currentTime;
+  const src = c.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate;
+  const g = c.createGain();
+  g.gain.setValueAtTime(gain, t); g.gain.setTargetAtTime(0, t + 1.3, 0.15);
+  src.connect(g); g.connect(master); src.start(t); src.stop(t + 1.9);
+}
+function click(when, accent) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.frequency.value = accent ? 1700 : 1100;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(accent ? 0.45 : 0.25, when + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
+  o.connect(g); g.connect(master); o.start(when); o.stop(when + 0.06);
+}
+
+/* ---------------- fretboard SVG ---------------- */
+const NUT = 60, END = 986;
+const K = (END - NUT) / (1 - Math.pow(2, -FRETS / 12));
+const fx = (n) => NUT + K * (1 - Math.pow(2, -n / 12));
+const TOP = 26, GAP = 32, BOT = TOP + 5 * GAP, H = BOT + 50;
+const cx = (f) => (f === 0 ? NUT - 26 : (fx(f - 1) + fx(f)) / 2);
+const sy = (s) => TOP + s * GAP;
+const midiAt = (s, f) => TUNING[s] + f;
+const pcAt = (s, f) => (TUNING[s] + f) % 12;
+const key = (s, f) => s + ":" + f;
+
+function boardSVG(o) {
+  let h = `<rect class="wood" x="${NUT}" y="${TOP - 14}" width="${END - NUT}" height="${BOT - TOP + 28}" rx="3"/>`;
+  const midY = (TOP + BOT) / 2;
+  for (const f of [3, 5, 7, 9, 15]) h += `<circle class="inlay" cx="${cx(f)}" cy="${midY}" r="7"/>`;
+  h += `<circle class="inlay" cx="${cx(12)}" cy="${sy(1) + GAP / 2}" r="7"/><circle class="inlay" cx="${cx(12)}" cy="${sy(3) + GAP / 2}" r="7"/>`;
+  if (o.win) {
+    const [a, b] = o.win;
+    const x1 = a === 0 ? NUT - 50 : fx(a - 1) + 1, x2 = fx(b) - 1;
+    h += `<rect class="win" x="${x1}" y="${TOP - 19}" width="${x2 - x1}" height="${BOT - TOP + 38}" rx="7"/>`;
+  }
+  h += `<rect class="nut" x="${NUT - 5}" y="${TOP - 14}" width="7" height="${BOT - TOP + 28}"/>`;
+  for (let n = 1; n <= FRETS; n++) h += `<line class="fret" x1="${fx(n)}" x2="${fx(n)}" y1="${TOP - 14}" y2="${BOT + 14}"/>`;
+  for (let s = 0; s < 6; s++) {
+    h += `<line class="str" x1="${NUT - 46}" x2="${END}" y1="${sy(s)}" y2="${sy(s)}" stroke-width="${(0.9 + s * 0.38).toFixed(2)}"${o.offStrings && o.offStrings[s] ? ' opacity="0.3"' : ""}/>`;
+    h += `<text class="snum" x="${NUT - 54}" y="${sy(s) + 4}">${s + 1}</text>`;
+  }
+  for (let f = 0; f <= FRETS; f++) {
+    const marked = [3, 5, 7, 9, 12, 15].includes(f);
+    h += `<text class="fnum${marked ? " mk" : ""}" x="${cx(f)}" y="${BOT + 38}">${f}</text>`;
+  }
+  for (const ar of o.arrows || []) {
+    const x1 = cx(ar.a.f), y1 = sy(ar.a.s), x2 = cx(ar.b.f), y2 = sy(ar.b.s);
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+    if (len < 34) continue;
+    const ux = dx / len, uy = dy / len, tx = x2 - ux * 13, ty = y2 - uy * 13, bx = tx - ux * 9, by = ty - uy * 9;
+    h += `<line class="gl" x1="${(x1 + ux * 15).toFixed(1)}" y1="${(y1 + uy * 15).toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}"/>`;
+    h += `<polygon class="glh" points="${tx.toFixed(1)},${ty.toFixed(1)} ${(bx - uy * 5).toFixed(1)},${(by + ux * 5).toFixed(1)} ${(bx + uy * 5).toFixed(1)},${(by - ux * 5).toFixed(1)}"/>`;
+  }
+  for (const m of o.markers || []) {
+    const cls = ["m", "c-" + m.cat, m.dim ? "dim" : "", m.ghost ? "ghost" : "", m.common ? "common" : "", m.on ? "on" : ""].join(" ");
+    const r = m.ghost ? 11 : 13.5;
+    const fs = m.label.length > 2 ? ' style="font-size:9.5px"' : "";
+    h += `<g class="${cls}" transform="translate(${cx(m.f).toFixed(1)} ${sy(m.s)})" pointer-events="none"><circle r="${r}"/><text dy="0.36em"${fs}>${m.label}</text></g>`;
+  }
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
+    const x1 = f === 0 ? NUT - 46 : fx(f - 1), x2 = f === 0 ? NUT - 4 : fx(f);
+    h += `<rect class="hit" data-s="${s}" data-f="${f}" x="${x1.toFixed(1)}" y="${sy(s) - GAP / 2}" width="${(x2 - x1).toFixed(1)}" height="${GAP}"><title>${s + 1}弦 ${f}フレット</title></rect>`;
+  }
+  return h;
+}
+function setupBoard(svg, onTap) {
+  svg.setAttribute("viewBox", `${NUT - 64} 0 ${END - NUT + 72} ${H}`);
+  svg.addEventListener("click", (e) => {
+    const t = e.target.closest(".hit");
+    if (t) onTap(+t.dataset.s, +t.dataset.f);
+  });
+}
+function scrollToFrets(svg, a, b) {
+  const wrap = svg.parentElement;
+  if (wrap.scrollWidth <= wrap.clientWidth + 1) return;
+  const vb = svg.viewBox.baseVal, k = svg.clientWidth / vb.width;
+  const x1 = ((a === 0 ? NUT - 50 : fx(a - 1)) - vb.x) * k, x2 = (fx(b) - vb.x) * k;
+  if (x1 >= wrap.scrollLeft && x2 <= wrap.scrollLeft + wrap.clientWidth) return;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  wrap.scrollTo({ left: Math.max(0, (x1 + x2) / 2 - wrap.clientWidth / 2), behavior: reduce ? "auto" : "smooth" });
+}
+function winOptions(sel) {
+  sel.innerHTML = `<option value="all">指板全体</option>` +
+    Array.from({ length: 12 }, (_, a) => `<option value="${a}">${a === 0 ? "開放" : a}〜${a + 4}フレット</option>`).join("");
+}
+const winRange = (v) => (v === "all" ? null : [+v, +v + 4]);
+const fillRoots = (sel) => { sel.innerHTML = ROOT_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join(""); };
+const radioVal = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+const setRadio = (name, v) => { const el = document.querySelector(`input[name="${name}"][value="${v}"]`); if (el) el.checked = true; };
+
+/* ---------------- 苦手の重み付け (各クイズ共通) ---------------- */
+// rec = [正解数, 出題数, 合計反応時間ms]
+const FOCUS = { on: saved.focus !== false };
+function recMean(recs) {
+  const seen = recs.filter((r) => r && r[1]);
+  return seen.length ? seen.reduce((a, r) => a + (r[2] || 0) / r[1], 0) / seen.length : 1;
+}
+function weakWeights(recs) {
+  const mean = recMean(recs) || 1;
+  return recs.map((r) => {
+    if (!FOCUS.on) return 1;
+    if (!r || !r[1]) return 2.5; // まだ出ていないものは優先
+    const acc = (r[0] + 1) / (r[1] + 2), avg = (r[2] || 0) / r[1];
+    return 0.5 + 4 * (1 - acc) + Math.min(2, Math.max(0, avg / mean - 1) * 2);
+  });
+}
+function wpick(arr, ws) {
+  const total = ws.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < arr.length; i++) { r -= ws[i]; if (r <= 0) return arr[i]; }
+  return arr[arr.length - 1];
+}
+function weakText(recs, labels) {
+  const mean = recMean(recs) || 1;
+  const items = recs.map((r, i) => {
+    if (!r || r[1] < 2) return null;
+    const acc = r[0] / r[1], avg = (r[2] || 0) / r[1];
+    if (acc >= 0.9 && avg <= mean * 1.4) return null;
+    return { i, acc, avg, score: (1 - acc) * 4 + Math.max(0, avg / mean - 1) * 2 };
+  }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 3);
+  return items.length ? items.map((x) => `${labels[x.i].replace("\n", "/")} ${x.acc < 0.9 ? Math.round(x.acc * 100) + "%" : (x.avg / 1000).toFixed(1) + "秒"}`).join(" · ") : "なし";
+}
+const tri = (n) => Array.from({ length: n }, () => [0, 0, 0]);
+const fixRecs = (arr, n) => (Array.isArray(arr) && arr.length === n ? arr.map((r) => [r[0] || 0, r[1] || 0, r[2] || 0]) : tri(n));
+function heatCells(recs, labels) {
+  return recs.map(([ok, n], i) => {
+    const L = labels[i].replace("\n", "/");
+    if (!n) return `<div title="まだ出題なし">${L}<small>—</small></div>`;
+    const p = Math.round((ok / n) * 100);
+    return `<div class="has" style="background:color-mix(in oklab, var(--ok) ${p}%, var(--bad))" title="${ok}/${n}">${L}<small>${p}%</small></div>`;
+  }).join("");
+}
+document.querySelectorAll(".focus-chk").forEach((el) => {
+  el.checked = FOCUS.on;
+  el.addEventListener("change", () => { FOCUS.on = el.checked; document.querySelectorAll(".focus-chk").forEach((o) => (o.checked = FOCUS.on)); persist(); });
+});
+
+/* ================= 指板ビューア ================= */
+const B = Object.assign({ root: 0, shape: 0, win: "7", label: "deg", guide: false, key: -1 }, saved.b || {});
+B.active = null;
+if (B.shape >= ITEMS.length) B.shape = 0;
+const bSvg = $("#b-svg");
+fillRoots($("#b-root"));
+$("#b-shape").innerHTML = GROUPS.map((g) => `<optgroup label="${g.label}">` +
+  g.items.map((it) => `<option value="${ITEMS.indexOf(it)}">${it.name}</option>`).join("") + `</optgroup>`).join("");
+winOptions($("#b-win"));
+$("#b-root").value = B.root; $("#b-shape").value = B.shape; $("#b-win").value = B.win;
+setRadio("b-label", B.label); $("#b-guide").checked = B.guide;
+$("#b-key").innerHTML = `<option value="-1">ルートと同じ</option>` + ROOT_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+$("#b-key").value = B.key; $("#b-keyfield").hidden = $("#b-numnote").hidden = B.label !== "num";
+
+function boardMarkers() {
+  const rootName = ROOT_NAMES[B.root], it = ITEMS[B.shape], win = winRange(B.win), rpc = namePc(rootName);
+  const ms = [];
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
+    const i = it.semis.indexOf((pcAt(s, f) - rpc + 12) % 12);
+    if (i < 0) continue;
+    const d = it.degs[i], cat = category(d);
+    const out = win && (f < win[0] || f > win[1]);
+    const faded = B.guide && (cat === "fifth" || cat === "tension");
+    ms.push({ s, f, cat, dim: out || faded, out, on: B.active === key(s, f),
+      label: B.label === "deg" ? prettyDeg(d) : B.label === "num" ? numOf(spell(rootName, it.semis[i], d), B.key < 0 ? rootName : ROOT_NAMES[B.key])
+        : spell(rootName, it.semis[i], d) });
+  }
+  return ms;
+}
+function renderBoard() {
+  bSvg.innerHTML = boardSVG({ markers: boardMarkers(), win: winRange(B.win) });
+}
+setupBoard(bSvg, (s, f) => { pluck(midiAt(s, f)); B.active = key(s, f); renderBoard(); setTimeout(() => { if (B.active === key(s, f)) { B.active = null; renderBoard(); } }, 450); });
+const bChange = () => {
+  B.root = +$("#b-root").value; B.shape = +$("#b-shape").value; B.win = $("#b-win").value;
+  B.label = radioVal("b-label"); B.guide = $("#b-guide").checked; B.key = +$("#b-key").value;
+  $("#b-keyfield").hidden = $("#b-numnote").hidden = B.label !== "num"; renderBoard(); persist();
+  const w = winRange(B.win); if (w) scrollToFrets(bSvg, w[0], w[1]);
+};
+["#b-root", "#b-shape", "#b-win", "#b-guide", "#b-key"].forEach((s) => $(s).addEventListener("change", bChange));
+document.querySelectorAll('input[name="b-label"]').forEach((el) => el.addEventListener("change", bChange));
+
+let bPlayTimers = [];
+$("#b-play").addEventListener("click", () => {
+  const c = audio(); if (!c) return;
+  bPlayTimers.forEach(clearTimeout); bPlayTimers = [];
+  let ms = boardMarkers().filter((m) => !m.out);
+  const seen = new Map();
+  // one position per pitch; prefer the lower (thicker) string, as in position playing
+  ms.sort((a, b) => midiAt(a.s, a.f) - midiAt(b.s, b.f) || b.s - a.s);
+  for (const m of ms) if (!seen.has(midiAt(m.s, m.f))) seen.set(midiAt(m.s, m.f), m);
+  let seq = [...seen.values()];
+  if (!winRange(B.win)) { // whole neck: two octaves from the lowest root
+    const r = seq.find((m) => m.cat === "root");
+    const lo = r ? midiAt(r.s, r.f) : midiAt(seq[0].s, seq[0].f);
+    seq = seq.filter((m) => { const x = midiAt(m.s, m.f); return x >= lo && x <= lo + 24; });
+  }
+  const step = 0.2, t0 = c.currentTime + 0.05;
+  seq.forEach((m, i) => {
+    pluck(midiAt(m.s, m.f), t0 + i * step);
+    bPlayTimers.push(setTimeout(() => { B.active = key(m.s, m.f); renderBoard(); }, i * step * 1000 + 50));
+  });
+  bPlayTimers.push(setTimeout(() => { B.active = null; renderBoard(); }, seq.length * step * 1000 + 300));
+});
+
+/* ================= CAGED ================= */
+// frets / degs: index 0 = 1弦(high E) … 5 = 6弦(low E)。値は「ナット(=形の基準フレット)」からのオフセット
+const CAGED_FORMS = {
+  maj: {
+    C: { pc: 0, frets: [0, 1, 0, 2, 3, null], degs: ["3", "1", "5", "3", "1", null] },
+    A: { pc: 9, frets: [0, 2, 2, 2, 0, null], degs: ["5", "3", "1", "5", "1", null] },
+    G: { pc: 7, frets: [3, 0, 0, 0, 2, 3], degs: ["1", "3", "1", "5", "3", "1"] },
+    E: { pc: 4, frets: [0, 0, 1, 2, 2, 0], degs: ["1", "5", "3", "1", "5", "1"] },
+    D: { pc: 2, frets: [2, 3, 2, 0, null, null], degs: ["3", "1", "5", "1", null, null] },
+  },
+  min: {
+    C: { pc: 0, frets: [null, 1, 0, 1, 3, null], degs: [null, "1", "5", "b3", "1", null] },
+    A: { pc: 9, frets: [0, 1, 2, 2, 0, null], degs: ["5", "b3", "1", "5", "1", null] },
+    G: { pc: 7, frets: [3, 3, 0, 0, 1, 3], degs: ["1", "5", "1", "5", "b3", "1"] },
+    E: { pc: 4, frets: [0, 0, 0, 2, 2, 0], degs: ["1", "5", "b3", "1", "5", "1"] },
+    D: { pc: 2, frets: [1, 3, 2, 0, null, null], degs: ["b3", "1", "5", "1", null, null] },
+  },
+};
+const FORM_NAMES = ["C", "A", "G", "E", "D"];
+const ROOT_STRING = { C: "5弦", A: "5弦", G: "6弦", E: "6弦", D: "4弦" };
+// 形の基準フレット(開放コードのナットに当たる位置)。0〜11、さらに12フレ上に収まればそれも返す
+function formBases(rootPc, q, form) {
+  const b = (rootPc - CAGED_FORMS[q][form].pc + 12) % 12;
+  return b + 12 + 3 <= FRETS ? [b, b + 12] : [b];
+}
+function voicing(q, form, b) {
+  const F = CAGED_FORMS[q][form], out = [];
+  for (let s = 0; s < 6; s++) if (F.frets[s] !== null) out.push({ s, f: b + F.frets[s], d: F.degs[s] });
+  return out;
+}
+const formWin = (b) => [Math.max(0, b - 1), b + 3];
+function formsInOrder(rootPc, q) {
+  return FORM_NAMES.map((n) => ({ name: n, b: formBases(rootPc, q, n)[0] })).sort((a, b) => a.b - b.b);
+}
+function strumVoicing(vs, when, gain = 0.3) {
+  const c = audio(); if (!c) return;
+  const t = when || c.currentTime;
+  [...vs].sort((a, b) => b.s - a.s).forEach((v, i) => pluck(midiAt(v.s, v.f), t + i * 0.035, gain));
+}
+
+const sk = saved.k || {};
+const emptyK = () => ({ ok: 0, n: 0, streak: 0, best: 0, f: tri(5) });
+const KG = Object.assign({ mode: "view", root: 0, q: "maj", form: "C", over: -1, label: "deg" }, sk,
+  { stats: Object.assign({ shape: emptyK(), find: emptyK() }, sk.stats || {}), cur: null, lock: false, result: null, tap: null, timer: null, cycleTimers: [] });
+if (KG.over >= ITEMS.length) KG.over = -1;
+const kSvg = $("#k-svg");
+fillRoots($("#k-root"));
+$("#k-over").innerHTML = `<option value="-1">なし (フォームだけ)</option>` + GROUPS.map((g) => `<optgroup label="${g.label}">` +
+  g.items.map((it) => `<option value="${ITEMS.indexOf(it)}">${it.name}</option>`).join("") + `</optgroup>`).join("");
+$("#k-root").value = KG.root; $("#k-over").value = KG.over;
+setRadio("k-mode", KG.mode); setRadio("k-q", KG.q); setRadio("k-label", KG.label);
+$("#k-answers").innerHTML = FORM_NAMES.map((n) => `<button type="button" data-form="${n}" aria-label="${n}形">${n}</button>`).join("");
+const kPersist = () => { saved.k = { mode: KG.mode, root: KG.root, q: KG.q, form: KG.form, over: KG.over, label: KG.label, stats: KG.stats }; persist(); };
+const qSuffix = (q) => (q === "min" ? "m" : "");
+const vLabel = (rootName, d) => (KG.label === "deg" ? prettyDeg(d) : spell(rootName, DEG_SEMI[d], d));
+
+function kMarkersView() {
+  const rootName = ROOT_NAMES[KG.root], rpc = namePc(rootName);
+  const b = formBases(rpc, KG.q, KG.form)[0], win = formWin(b);
+  const vs = voicing(KG.q, KG.form, b), vKeys = new Set(vs.map((v) => key(v.s, v.f)));
+  const ms = [];
+  if (KG.over < 0) {
+    // 他の4つの形も薄く表示して、つながりを見せる
+    for (const n of FORM_NAMES) if (n !== KG.form) for (const bb of formBases(rpc, KG.q, n))
+      for (const v of voicing(KG.q, n, bb)) if (!vKeys.has(key(v.s, v.f)) && !ms.some((m) => m.s === v.s && m.f === v.f))
+        ms.push({ s: v.s, f: v.f, cat: category(v.d), label: vLabel(rootName, v.d), dim: true });
+    for (const v of vs) ms.push({ s: v.s, f: v.f, cat: category(v.d), label: vLabel(rootName, v.d), common: true });
+  } else {
+    const it = ITEMS[KG.over];
+    for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
+      const i = it.semis.indexOf((pcAt(s, f) - rpc + 12) % 12);
+      if (i < 0) continue;
+      const d = it.degs[i], out = f < win[0] || f > win[1];
+      ms.push({ s, f, cat: category(d), dim: out, common: vKeys.has(key(s, f)),
+        label: KG.label === "deg" ? prettyDeg(d) : spell(rootName, it.semis[i], d) });
+    }
+  }
+  return { ms, win };
+}
+function renderCaged(scroll) {
+  const quiz = KG.mode !== "view";
+  document.querySelectorAll("#v-caged .k-viewonly").forEach((el) => (el.hidden = quiz));
+  document.querySelectorAll("#v-caged .k-quizonly").forEach((el) => (el.hidden = !quiz));
+  $("#k-answers").hidden = KG.mode !== "shape";
+  let ms = [], win = null;
+  if (!quiz) {
+    const rpc = KG.root, order = formsInOrder(rpc, KG.q), rn = ROOT_NAMES[KG.root] + qSuffix(KG.q);
+    $("#k-forms").innerHTML = order.map((o) => { const w = formWin(o.b);
+      return `<button type="button" class="form-chip${o.name === KG.form ? " on" : ""}" data-form="${o.name}"><b>${o.name}形</b><small>${w[0]}–${w[1]}フレ · ルート${ROOT_STRING[o.name]}</small></button>`; }).join("");
+    ({ ms, win } = kMarkersView());
+    $("#k-svg").setAttribute("aria-label", `${rn} の ${KG.form}形`);
+  } else {
+    const fb = $("#k-feedback"), pr = $("#k-prompt"), c = KG.cur;
+    fb.className = "feedback"; fb.textContent = "";
+    const rootName = c.rootName, chord = rootName + qSuffix(KG.q);
+    if (KG.mode === "shape") {
+      pr.innerHTML = `この押さえ方は何形？`;
+      for (const v of c.vs) ms.push(KG.result ? { s: v.s, f: v.f, cat: category(v.d), label: vLabel(rootName, v.d) } : { s: v.s, f: v.f, cat: "plain", label: "" });
+      if (KG.result) {
+        fb.className = "feedback " + (KG.result.ok ? "ok" : "bad");
+        fb.textContent = (KG.result.ok ? "正解！ " : `正解は ${c.form}形。 `) + `${chord} の ${c.form}形 (ルートは${ROOT_STRING[c.form]})`;
+      }
+      document.querySelectorAll("#k-answers button").forEach((bt) => {
+        bt.classList.toggle("good", !!KG.result && bt.dataset.form === c.form);
+        bt.classList.toggle("wrong", !!KG.result && !KG.result.ok && bt.dataset.form === KG.result.chosen);
+      });
+    } else {
+      pr.innerHTML = `<span class="nn">${chord}</span> の <span class="nn">${c.form}形</span>、ルートをタップ`;
+      if (KG.result) {
+        for (const v of c.shown) ms.push({ s: v.s, f: v.f, cat: category(v.d), label: vLabel(rootName, v.d), common: true });
+        if (!KG.result.ok && KG.tap) ms.push({ s: KG.tap.s, f: KG.tap.f, cat: "bad", label: "×" });
+        fb.className = "feedback " + (KG.result.ok ? "ok" : "bad");
+        fb.textContent = KG.result.ok ? "正解！" : `ここが ${c.form}形 です (ルートは${ROOT_STRING[c.form]})`;
+      }
+    }
+    if (KG.result && c.shown) win = formWin(c.shownBase);
+    const st = KG.stats[KG.mode];
+    $("#k-stats").innerHTML = `<span>正解率<b>${st.n ? Math.round((st.ok / st.n) * 100) + "%" : "—"}</b></span><span>回答数<b>${st.n}</b></span><span>連続正解<b>${st.streak}</b></span><span>ベスト<b>${st.best}</b></span><span>苦手<b class="weak">${weakText(fixRecs(st.f, 5), FORM_NAMES.map((n) => n + "形"))}</b></span>`;
+  }
+  kSvg.innerHTML = boardSVG({ markers: ms, win });
+  if (scroll) {
+    const fs = !quiz ? win : KG.mode === "shape" && KG.cur ? [Math.min(...KG.cur.vs.map((v) => v.f)), Math.max(...KG.cur.vs.map((v) => v.f))] : null;
+    if (fs) scrollToFrets(kSvg, fs[0], fs[1]);
+  }
+}
+function kNextQ() {
+  clearTimeout(KG.timer);
+  KG.lock = false; KG.result = null; KG.tap = null;
+  const st = KG.stats[KG.mode]; st.f = fixRecs(st.f, 5);
+  const fw = weakWeights(st.f);
+  let root, form, tries = 0;
+  do { root = Math.floor(Math.random() * 12); form = wpick(FORM_NAMES, fw); tries++; }
+  while (KG.cur && KG.cur.root === root && KG.cur.form === form && tries < 10);
+  const rootName = ROOT_NAMES[root], bases = formBases(root, KG.q, form);
+  const b = bases[Math.floor(Math.random() * bases.length)];
+  KG.cur = { root, rootName, form, bases, vs: voicing(KG.q, form, b), base: b };
+  if (KG.mode === "shape") { KG.cur.shown = KG.cur.vs; KG.cur.shownBase = b; }
+  KG.t0 = performance.now();
+  renderCaged(true);
+}
+function kRecord(ok) {
+  const st = KG.stats[KG.mode]; st.f = fixRecs(st.f, 5);
+  const r = st.f[FORM_NAMES.indexOf(KG.cur.form)];
+  r[1]++; r[2] += performance.now() - KG.t0; if (ok) r[0]++;
+  st.n++; if (ok) { st.ok++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
+  kPersist();
+}
+function kAnswerShape(form) {
+  if (KG.mode !== "shape" || KG.lock || !KG.cur) return;
+  KG.lock = true;
+  const ok = form === KG.cur.form;
+  kRecord(ok); KG.result = { ok, chosen: form };
+  strumVoicing(KG.cur.vs);
+  renderCaged();
+  KG.timer = setTimeout(kNextQ, ok ? 1600 : 2600);
+}
+function kTap(s, f) {
+  pluck(midiAt(s, f));
+  if (KG.mode !== "find" || KG.lock || !KG.cur) return;
+  KG.lock = true;
+  const c = KG.cur;
+  // その形のどちらのオクターブでも、構成音のルートを押せば正解
+  let hit = null;
+  for (const b of c.bases) for (const v of voicing(KG.q, c.form, b)) if (v.s === s && v.f === f && v.d === "1") hit = b;
+  const ok = hit !== null;
+  const showB = ok ? hit : c.bases.reduce((a, b) => (Math.abs(b + 1 - f) < Math.abs(a + 1 - f) ? b : a));
+  c.shown = voicing(KG.q, c.form, showB); c.shownBase = showB;
+  KG.tap = { s, f }; kRecord(ok); KG.result = { ok };
+  setTimeout(() => strumVoicing(c.shown), 250);
+  renderCaged();
+  KG.timer = setTimeout(kNextQ, ok ? 1700 : 2800);
+}
+function kStopCycle() { KG.cycleTimers.forEach(clearTimeout); KG.cycleTimers = []; $("#k-cycle").textContent = "▶ 5つの形を順に鳴らす"; }
+function kStepForm(dir) {
+  const order = formsInOrder(KG.root, KG.q), i = order.findIndex((o) => o.name === KG.form);
+  KG.form = order[(i + dir + 5) % 5].name; kPersist(); renderCaged(true);
+  const b = formBases(KG.root, KG.q, KG.form)[0]; strumVoicing(voicing(KG.q, KG.form, b));
+}
+setupBoard(kSvg, kTap);
+$("#k-forms").addEventListener("click", (e) => {
+  const bt = e.target.closest(".form-chip"); if (!bt) return;
+  kStopCycle(); KG.form = bt.dataset.form; kPersist(); renderCaged(true);
+  strumVoicing(voicing(KG.q, KG.form, formBases(KG.root, KG.q, KG.form)[0]));
+});
+$("#k-prev").addEventListener("click", () => { kStopCycle(); kStepForm(-1); });
+$("#k-next").addEventListener("click", () => { kStopCycle(); kStepForm(1); });
+$("#k-cycle").addEventListener("click", () => {
+  if (KG.cycleTimers.length) { kStopCycle(); return; }
+  if (!audio()) return;
+  const order = formsInOrder(KG.root, KG.q), step = 1400;
+  $("#k-cycle").textContent = "■ ストップ";
+  order.forEach((o, i) => KG.cycleTimers.push(setTimeout(() => {
+    KG.form = o.name; renderCaged(true); strumVoicing(voicing(KG.q, o.name, o.b));
+  }, i * step)));
+  KG.cycleTimers.push(setTimeout(() => { kStopCycle(); kPersist(); }, order.length * step));
+});
+$("#k-answers").addEventListener("click", (e) => { const bt = e.target.closest("button"); if (bt) kAnswerShape(bt.dataset.form); });
+$("#k-skip").addEventListener("click", kNextQ);
+const kChange = (e) => {
+  const prevMode = KG.mode, prevQ = KG.q;
+  KG.mode = radioVal("k-mode"); KG.q = radioVal("k-q"); KG.label = radioVal("k-label");
+  KG.root = +$("#k-root").value; KG.over = +$("#k-over").value;
+  kStopCycle(); kPersist();
+  if (KG.mode !== "view" && (KG.mode !== prevMode || KG.q !== prevQ || !KG.cur)) kNextQ();
+  else renderCaged(e && (e.target.id === "k-root" || e.target.name === "k-q"));
+};
+["#k-root", "#k-over"].forEach((sel) => $(sel).addEventListener("change", kChange));
+document.querySelectorAll('#v-caged input[type="radio"]').forEach((el) => el.addEventListener("change", kChange));
+document.addEventListener("keydown", (e) => {
+  if ($("#v-caged").hidden || KG.mode !== "shape" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toUpperCase();
+  const t = e.target, typing = t.tagName === "SELECT" || t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !["radio", "checkbox"].includes(t.type));
+  if (FORM_NAMES.includes(k) && !typing) { e.preventDefault(); kAnswerShape(k); }
+});
+
+/* ================= 音名クイズ ================= */
+const emptyStats = () => ({ ok: 0, n: 0, time: 0, streak: 0, best: 0, pc: tri(12), str: tri(6) });
+const fixStats = (st) => { st.pc = fixRecs(st.pc, 12); st.str = fixRecs(st.str, 6); return st; };
+const sq = saved.q || {};
+const Q = {
+  mode: sq.mode || "name",
+  strings: Array.isArray(sq.strings) && sq.strings.length === 6 ? sq.strings : [true, true, true, true, true, true],
+  max: sq.max || 12,
+  stats: Object.assign({ name: emptyStats(), find: emptyStats(), all: emptyStats(), interval: emptyStats() }, sq.stats || {}),
+  answer: sq.answer === "num" ? "num" : "name",
+  ref: Number.isInteger(sq.ref) ? sq.ref : 0, // -1 = 毎問ランダム
+  cur: null, lock: false, result: null, wrong: null, found: new Set(), miss: 0, t0: 0, prevKey: null, timer: null,
+};
+// 数字で答えるとき (度数クイズ以外)。記録は「音名」と別に、数字ごとに取る
+const numMode = () => Q.answer === "num" && Q.mode !== "interval";
+const statsFor = () => { const k = numMode() ? Q.mode + "Num" : Q.mode; return fixStats(Q.stats[k] || (Q.stats[k] = emptyStats())); };
+const itemOf = (pc, ref) => (numMode() ? (pc - ref + 12) % 12 : pc);
+const qNote = (pc) => (numMode() ? NUM_FLAT[itemOf(pc, Q.cur.ref)] : SHARP[pc]);         // 盤上のラベル
+const qNoteLong = (pc) => (numMode() ? NUM_ENH[itemOf(pc, Q.cur.ref)] : ENH[pc]).replace("\n", " / ");
+const qTarget = () => (numMode() ? `<span class="nn numtag">${Q.cur.name}</span>` : `<span class="nn">${Q.cur.name}</span>`);
+const refTag = () => (numMode() && Q.cur ? `<span class="ref">(1 = ${ROOT_NAMES[Q.cur.ref]})</span>` : "");
+const qSvg = $("#q-svg");
+$("#q-strings").innerHTML = Q.strings.map((on, s) =>
+  `<label title="${s + 1}弦 (${SHARP[TUNING[s] % 12]})"><input type="checkbox" data-s="${s}"${on ? " checked" : ""}><span>${s + 1}</span></label>`).join("");
+$("#q-max").value = String(Q.max);
+setRadio("q-mode", Q.mode); setRadio("q-ans", Q.answer);
+$("#q-ref").innerHTML = `<option value="-1">毎問ランダムなキー</option>` + ROOT_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+$("#q-ref").value = Q.ref;
+const answerLabels = () => (Q.mode === "interval" ? INTERVALS : numMode() ? NUM_ENH : ENH);
+function drawAnswers() {
+  // 数字モードでは 1 から順に並べ、data-pc には実際の音 (ピッチクラス) を入れる
+  const ref = numMode() ? (Q.cur ? Q.cur.ref : Math.max(0, Q.ref)) : 0;
+  $("#q-answers").innerHTML = answerLabels().map((n, k) => {
+    const v = (ref + k) % 12, blk = (Q.mode === "interval" ? ENH[k] : n).includes("\n");
+    return `<button type="button" data-pc="${v}" class="${blk ? "blk" : ""}" aria-label="${n.replace("\n", " / ")}">${n}</button>`;
+  }).join("");
+}
+function syncAnsFields() {
+  $("#q-ansfield").hidden = Q.mode === "interval";
+  $("#q-reffield").hidden = !numMode();
+}
+syncAnsFields(); drawAnswers();
+
+const randName = (pc) => (SHARP[pc] === FLAT[pc] ? SHARP[pc] : Math.random() < 0.5 ? SHARP[pc] : FLAT[pc]);
+const allowed = () => {
+  const out = [];
+  for (let s = 0; s < 6; s++) if (Q.strings[s]) for (let f = 0; f <= Q.max; f++) out.push({ s, f });
+  return out;
+};
+const isAllowed = (s, f) => Q.strings[s] && f <= Q.max;
+
+function nextQ() {
+  clearTimeout(Q.timer);
+  Q.lock = false; Q.result = null; Q.wrong = null; Q.found = new Set(); Q.miss = 0;
+  const pos = allowed();
+  if (!pos.length) { Q.cur = null; renderQuiz(); return; }
+  const st = statsFor();
+  const ref = numMode() ? (Q.ref < 0 ? Math.floor(Math.random() * 12) : Q.ref) : 0;
+  const pw0 = weakWeights(st.pc), pw = Array.from({ length: 12 }, (_, pc) => pw0[itemOf(pc, ref)]); // ピッチクラスごとの重み
+  const sw = weakWeights(st.str).map((w) => (FOCUS.on ? 0.5 + w / 3 : 1));
+  const fresh = pos.length > 1 ? pos.filter((p) => key(p.s, p.f) !== Q.prevKey) : pos;
+  if (Q.mode === "interval") {
+    // ルートから同じポジション内(±4フレット・3弦以内)の音。度数ごとの組数の偏りをならしてから重み付け
+    const pairs = [], count = Array(12).fill(0);
+    for (const p of fresh) for (const t of pos) {
+      if (Math.abs(t.f - p.f) > 4 || Math.abs(t.s - p.s) > 3 || (t.s === p.s && t.f === p.f)) continue;
+      const iv = (pcAt(t.s, t.f) - pcAt(p.s, p.f) + 12) % 12;
+      pairs.push({ p, t, iv }); count[iv]++;
+    }
+    if (!pairs.length) { Q.cur = null; renderQuiz(); return; }
+    const x = wpick(pairs, pairs.map((q) => (pw[q.iv] * sw[q.t.s]) / count[q.iv]));
+    Q.prevKey = key(x.p.s, x.p.f);
+    Q.cur = { s: x.p.s, f: x.p.f, ts: x.t.s, tf: x.t.f, pc: x.iv };
+  } else if (Q.mode === "all") {
+    let pcs = [...new Set(pos.map((p) => pcAt(p.s, p.f)))];
+    if (pcs.length > 1) pcs = pcs.filter((pc) => pc !== Q.prevPc);
+    const pc = wpick(pcs, pcs.map((c) => pw[c]));
+    Q.prevPc = pc;
+    Q.cur = { pc, ref, name: numMode() ? randNum(itemOf(pc, ref)) : randName(pc), targets: pos.filter((q) => pcAt(q.s, q.f) === pc).map((q) => key(q.s, q.f)) };
+  } else {
+    const p = wpick(fresh, fresh.map((q) => pw[pcAt(q.s, q.f)] * sw[q.s]));
+    Q.prevKey = key(p.s, p.f);
+    const pc = pcAt(p.s, p.f);
+    Q.cur = Q.mode === "name" ? { s: p.s, f: p.f, pc, ref } : { s: p.s, pc, ref, name: numMode() ? randNum(itemOf(pc, ref)) : randName(pc) };
+  }
+  Q.t0 = performance.now();
+  if (numMode() && Q.mode === "name") drawAnswers();
+  renderQuiz();
+}
+function record(pc0, ok, s) {
+  const st = statsFor(), dt = performance.now() - Q.t0, pc = itemOf(pc0, Q.cur.ref);
+  st.n++; st.pc[pc][1]++; st.pc[pc][2] += dt;
+  if (s != null) { st.str[s][1]++; st.str[s][2] += dt; if (ok) st.str[s][0]++; }
+  if (ok) { st.ok++; st.pc[pc][0]++; st.streak++; st.best = Math.max(st.best, st.streak); }
+  else st.streak = 0;
+  st.time += dt;
+  persist();
+}
+function answerName(pc) {
+  if (Q.lock || !Q.cur || (Q.mode !== "name" && Q.mode !== "interval")) return;
+  Q.lock = true;
+  const ok = pc === Q.cur.pc;
+  record(Q.cur.pc, ok, Q.mode === "interval" ? Q.cur.ts : Q.cur.s);
+  Q.result = { ok, chosen: pc };
+  if (Q.mode === "interval") { const c = audio(); pluck(midiAt(Q.cur.s, Q.cur.f)); if (c) pluck(midiAt(Q.cur.ts, Q.cur.tf), c.currentTime + 0.35); }
+  else pluck(midiAt(Q.cur.s, Q.cur.f));
+  renderQuiz();
+  Q.timer = setTimeout(nextQ, ok ? 700 : 1600);
+}
+function tapQuiz(s, f) {
+  pluck(midiAt(s, f));
+  if (!Q.cur || Q.lock) return;
+  const pc = pcAt(s, f);
+  if (Q.mode === "find") {
+    if (s !== Q.cur.s) { $("#q-feedback").className = "feedback"; $("#q-feedback").textContent = `${Q.cur.s + 1}弦の上で探してください`; return; }
+    Q.lock = true;
+    const ok = pc === Q.cur.pc;
+    record(Q.cur.pc, ok, Q.cur.s);
+    Q.result = { ok };
+    Q.wrong = ok ? null : { s, f };
+    Q.tapped = { s, f };
+    renderQuiz();
+    Q.timer = setTimeout(nextQ, ok ? 700 : 1800);
+  } else if (Q.mode === "all") {
+    const k = key(s, f);
+    if (pc === Q.cur.pc) {
+      if (!isAllowed(s, f)) return;
+      Q.found.add(k);
+      if (Q.found.size === Q.cur.targets.length) {
+        Q.lock = true;
+        const ok = Q.miss === 0;
+        record(Q.cur.pc, ok, null);
+        Q.result = { ok };
+        Q.timer = setTimeout(nextQ, 1100);
+      }
+    } else {
+      Q.miss++;
+      Q.wrong = { s, f };
+      setTimeout(() => { if (Q.wrong && key(Q.wrong.s, Q.wrong.f) === k) { Q.wrong = null; renderQuiz(); } }, 500);
+    }
+    renderQuiz();
+  }
+}
+function renderQuiz() {
+  const pr = $("#q-prompt"), fb = $("#q-feedback");
+  const ms = [];
+  const offStrings = Q.strings.map((x) => !x);
+  $("#q-answers").hidden = Q.mode !== "name" && Q.mode !== "interval";
+  fb.className = "feedback"; fb.textContent = "";
+  if (!Q.cur) {
+    pr.textContent = "出題する弦を1本以上選んでください";
+  } else if (Q.mode === "name") {
+    pr.innerHTML = `<span class="nn">${Q.cur.s + 1}弦 ${Q.cur.f}フレット</span> の音は？${refTag()}`;
+    if (Q.result) {
+      ms.push({ s: Q.cur.s, f: Q.cur.f, cat: Q.result.ok ? "ok" : "bad", label: qNote(Q.cur.pc) });
+      fb.className = "feedback " + (Q.result.ok ? "ok" : "bad");
+      fb.textContent = Q.result.ok ? "正解！" : `正解は ${qNoteLong(Q.cur.pc)}`;
+    } else ms.push({ s: Q.cur.s, f: Q.cur.f, cat: "target", label: "?" });
+  } else if (Q.mode === "interval") {
+    pr.innerHTML = `赤いルートから見て <span class="nn">?</span> は何度？`;
+    ms.push({ s: Q.cur.s, f: Q.cur.f, cat: "root", label: "1" });
+    if (Q.result) {
+      ms.push({ s: Q.cur.ts, f: Q.cur.tf, cat: Q.result.ok ? "ok" : "bad", label: INTERVALS[Q.cur.pc].split("\n")[0] });
+      fb.className = "feedback " + (Q.result.ok ? "ok" : "bad");
+      fb.textContent = Q.result.ok ? "正解！" : `正解は ${INTERVALS[Q.cur.pc].replace("\n", " / ")}`;
+    } else ms.push({ s: Q.cur.ts, f: Q.cur.tf, cat: "target", label: "?" });
+  } else if (Q.mode === "find") {
+    pr.innerHTML = `<span class="nn">${Q.cur.s + 1}弦</span> で ${qTarget()} を探そう${refTag()}`;
+    if (Q.result) {
+      for (let f = 0; f <= Q.max; f++) if (pcAt(Q.cur.s, f) === Q.cur.pc) ms.push({ s: Q.cur.s, f, cat: "ok", label: Q.cur.name });
+      if (Q.wrong) ms.push({ s: Q.wrong.s, f: Q.wrong.f, cat: "bad", label: qNote(pcAt(Q.wrong.s, Q.wrong.f)) });
+      fb.className = "feedback " + (Q.result.ok ? "ok" : "bad");
+      fb.textContent = Q.result.ok ? "正解！" : `そこは ${qNoteLong(pcAt(Q.wrong.s, Q.wrong.f))}`;
+    }
+  } else {
+    const left = Q.cur.targets.length - Q.found.size;
+    pr.innerHTML = `${qTarget()} を全部見つけよう <span class="nn">残り ${left}</span>${refTag()}`;
+    for (const k of Q.found) { const [s, f] = k.split(":").map(Number); ms.push({ s, f, cat: "ok", label: Q.cur.name }); }
+    if (Q.wrong) ms.push({ s: Q.wrong.s, f: Q.wrong.f, cat: "bad", label: qNote(pcAt(Q.wrong.s, Q.wrong.f)) });
+    if (Q.result) { fb.className = "feedback " + (Q.result.ok ? "ok" : "bad"); fb.textContent = Q.result.ok ? "ノーミス！" : `完了 (ミス ${Q.miss})`; }
+  }
+  document.querySelectorAll("#q-answers button").forEach((b) => {
+    const pc = +b.dataset.pc;
+    const ans = Q.mode === "name" || Q.mode === "interval";
+    b.classList.toggle("good", !!(Q.result && ans && pc === Q.cur.pc));
+    b.classList.toggle("wrong", !!(Q.result && ans && !Q.result.ok && pc === Q.result.chosen));
+  });
+  qSvg.innerHTML = boardSVG({ markers: ms, win: Q.max < FRETS ? [0, Q.max] : null, offStrings });
+  if (Q.cur && !Q.result) {
+    const fs = Q.mode === "interval" ? [Q.cur.f, Q.cur.tf] : Q.mode === "name" ? [Q.cur.f] : null;
+    if (fs) scrollToFrets(qSvg, Math.min(...fs), Math.max(...fs));
+  }
+  renderStats();
+}
+function renderStats() {
+  const st = statsFor();
+  const pct = st.n ? Math.round((st.ok / st.n) * 100) + "%" : "—";
+  const avg = st.n ? (st.time / st.n / 1000).toFixed(1) + "秒" : "—";
+  const L = answerLabels();
+  let weak = weakText(st.pc, L);
+  if (Q.mode !== "all") { const ws = weakText(st.str, ["1弦", "2弦", "3弦", "4弦", "5弦", "6弦"]); if (ws !== "なし") weak = (weak === "なし" ? "" : weak + " · ") + ws; }
+  $("#q-stats").innerHTML = `<span>正解率<b>${pct}</b></span><span>回答数<b>${st.n}</b></span><span>平均時間<b>${avg}</b></span><span>連続正解<b>${st.streak}</b></span><span>ベスト<b>${st.best}</b></span><span>苦手<b class="weak">${weak}</b></span>`;
+  $("#q-heat").innerHTML = heatCells(st.pc, L);
+}
+setupBoard(qSvg, tapQuiz);
+$("#q-answers").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) answerName(+b.dataset.pc); });
+document.querySelectorAll('input[name="q-mode"]').forEach((el) => el.addEventListener("change", () => { Q.mode = radioVal("q-mode"); syncAnsFields(); drawAnswers(); persist(); nextQ(); }));
+document.querySelectorAll('input[name="q-ans"]').forEach((el) => el.addEventListener("change", () => { Q.answer = radioVal("q-ans"); syncAnsFields(); Q.cur = null; drawAnswers(); persist(); nextQ(); }));
+$("#q-ref").addEventListener("change", () => { Q.ref = +$("#q-ref").value; Q.cur = null; persist(); nextQ(); });
+$("#q-strings").addEventListener("change", (e) => { Q.strings[+e.target.dataset.s] = e.target.checked; persist(); nextQ(); });
+$("#q-max").addEventListener("change", () => { Q.max = +$("#q-max").value; persist(); nextQ(); });
+$("#q-skip").addEventListener("click", nextQ);
+$("#q-reset").addEventListener("click", () => { Q.stats[numMode() ? Q.mode + "Num" : Q.mode] = emptyStats(); persist(); renderStats(); });
+
+/* ================= コード進行 ================= */
+const sc = saved.c || {};
+const emptyTap = () => ({ ok: 0, n: 0, time: 0, streak: 0, best: 0, pc: tri(4) });
+const C = Object.assign({ prog: 0, key: 0, bpm: 100, win: "all", label: "deg", show: sc.guide ? "guide" : "tones", line: false,
+  next: true, metro: true, sound: true, mode: "view", targets: "all" }, sc, { ci: 0, beat: 0, playing: false, task: null });
+delete C.guide;
+C.tstats = Object.assign(emptyTap(), sc.tstats || {}); C.tstats.pc = fixRecs(C.tstats.pc, 4);
+if (C.prog >= PROGS.length) C.prog = 0;
+const ROLE_NAMES = ["ルート", "3度", "5度", "7度"];
+const cSvg = $("#c-svg");
+$("#c-prog").innerHTML = PROGS.map((p, i) => `<option value="${i}">${p.name}</option>`).join("");
+fillRoots($("#c-key")); winOptions($("#c-win"));
+$("#c-prog").value = C.prog; $("#c-key").value = C.key; $("#c-win").value = C.win; $("#c-show").value = C.show; $("#c-targets").value = C.targets;
+$("#c-bpm").value = C.bpm; $("#c-bpmval").textContent = C.bpm;
+setRadio("c-label", C.label); setRadio("c-mode", C.mode);
+$("#c-line").checked = C.line; $("#c-next").checked = C.next; $("#c-metro").checked = C.metro; $("#c-sound").checked = C.sound;
+
+function keyLabels() {
+  const m = PROGS[C.prog].minor ? "m" : "";
+  [...$("#c-key").options].forEach((o, i) => { o.textContent = ROOT_NAMES[i] + m + (m ? " (マイナー)" : " (メジャー)"); });
+}
+function chordList() {
+  const keyName = ROOT_NAMES[C.key];
+  return PROGS[C.prog].chords.map(([deg, q, beats]) => {
+    const arp = ARPS[q], rootName = chordRoot(spell(keyName, DEG_SEMI[deg], deg));
+    const acc = prettyDeg(deg.replace(/\d+/, "")), r = ROMAN[degNum(deg) - 1];
+    return { rootName, rpc: namePc(rootName), arp, beats, sym: rootName + arp.suffix, rn: acc + (arp.minor ? r.toLowerCase() : r) + arp.rn };
+  });
+}
+// i = コードトーンの役割 (0=ルート 1=3度 2=5度 3=7度/6度)
+const roleCat = (ch, i) => category(ch.arp.degs[i] === "6" ? "7" : ch.arp.degs[i]);
+// 数字表記: キーの主音 = 1 (コード名も 2m7 / 5⁷ / 1maj7 のように表示)
+const cNum = () => C.label === "num";
+const cKeyName = () => ROOT_NAMES[C.key];
+const noteOut = (name) => (cNum() ? numOf(name, cKeyName()) : name);
+const symHTML = (ch) => (cNum() ? `${numOf(ch.rootName, cKeyName())}<sup>${ch.arp.suffix}</sup>` : ch.sym);
+const symText = (ch) => (cNum() ? `${numOf(ch.rootName, cKeyName())}(${ch.arp.suffix})` : ch.sym);
+const tLabel = (ch, i) => (C.label === "deg" ? prettyDeg(ch.arp.degs[i]) : noteOut(spell(ch.rootName, ch.arp.semis[i], ch.arp.degs[i])));
+const tName = (ch, i) => spell(ch.rootName, ch.arp.semis[i], ch.arp.degs[i]);
+const rolePc = (ch, i) => (ch.rpc + ch.arp.semis[i]) % 12;
+function toneAt(ch, s, f, guideOnly) {
+  const i = ch.arp.semis.indexOf((pcAt(s, f) - ch.rpc + 12) % 12);
+  if (i < 0 || (guideOnly && i !== 1 && i !== 3)) return null;
+  return { i, cat: roleCat(ch, i), label: tLabel(ch, i) };
+}
+
+/* ---- ボイシング (シェル / ドロップ2) ---- */
+// 低音弦 → 高音弦の順に、各弦に置く役割
+const DROP2 = [[2, 0, 1, 3], [3, 1, 2, 0], [0, 2, 3, 1], [1, 3, 0, 2]]; // 5-1-3-7 / 7-3-5-1 / 1-5-7-3 / 3-7-1-5
+const VOICING_SETS = {
+  shell6: [{ strings: [5, 4, 3], orders: [[0, 1, 3]] }, { strings: [5, 3, 2], orders: [[0, 3, 1]] }],
+  shell5: [{ strings: [4, 3, 2], orders: [[0, 1, 3]] }, { strings: [4, 2, 1], orders: [[0, 3, 1]] }],
+  drop2a: [{ strings: [3, 2, 1, 0], orders: DROP2 }],
+  shellmix: null,
+  drop2b: [{ strings: [4, 3, 2, 1], orders: DROP2 }],
+  drop2c: [{ strings: [5, 4, 3, 2], orders: DROP2 }],
+};
+VOICING_SETS.shellmix = [...VOICING_SETS.shell6, ...VOICING_SETS.shell5];
+function voicingCands(ch, type) {
+  const out = [];
+  for (const set of VOICING_SETS[type]) for (const order of set.orders) {
+    const opts = set.strings.map((s, j) => { const fs = []; for (let f = 0; f <= FRETS; f++) if (pcAt(s, f) === rolePc(ch, order[j])) fs.push(f); return fs; });
+    const rec = (j, acc) => {
+      if (j === opts.length) {
+        const midis = acc.map((f, k) => midiAt(set.strings[k], f));
+        for (let k = 1; k < midis.length; k++) if (midis[k] <= midis[k - 1]) return;
+        const fretted = acc.filter((f) => f > 0);
+        if (fretted.length && Math.max(...fretted) - Math.min(...fretted) > 4) return; // 指が届く範囲
+        if (acc.includes(0) && Math.max(...acc) > 4) return;                          // 開放弦はローポジションだけ
+        out.push(acc.map((f, k) => ({ s: set.strings[k], f, i: order[k] })));
+        return;
+      }
+      for (const f of opts[j]) rec(j + 1, [...acc, f]);
+    };
+    rec(0, []);
+  }
+  return out;
+}
+const sortedMidis = (v) => v.map((n) => midiAt(n.s, n.f)).sort((a, b) => a - b);
+// 前のコードから音の移動が最小になる押さえ方を順に選ぶ
+function voicingPath(list, type, win) {
+  const center = win ? (win[0] + win[1]) / 2 : 5;
+  const res = []; let prev = null;
+  for (const ch of list) {
+    let best = null, bs = Infinity;
+    for (const v of voicingCands(ch, type)) {
+      const avg = v.reduce((a, n) => a + n.f, 0) / v.length;
+      let score = Math.abs(avg - center) * (prev ? 0.3 : 1);
+      if (win) score += v.reduce((t, n) => t + Math.max(0, win[0] - n.f, n.f - win[1]), 0) * 4; // 枠から遠いほど減点
+      if (prev && prev.length === v.length) { const a = sortedMidis(prev), b = sortedMidis(v); score += a.reduce((t, m, k) => t + Math.abs(m - b[k]), 0) * 0.5; }
+      if (score < bs) { bs = score; best = v; }
+    }
+    res.push(best); if (best) prev = best;
+  }
+  return res;
+}
+
+/* ---- ガイドトーン・ライン ---- */
+function placeMidi(m, win, prevF) {
+  const target = prevF != null ? prevF : win ? (win[0] + win[1]) / 2 : 5;
+  let best = null, bs = Infinity;
+  for (let s = 0; s < 6; s++) {
+    const f = m - TUNING[s];
+    if (f < 0 || f > FRETS) continue;
+    const score = (win && (f < win[0] || f > win[1]) ? 10 : 0) + Math.abs(f - target) * 0.6 + (s >= 4 ? 3 : 0);
+    if (score < bs) { bs = score; best = { s, f }; }
+  }
+  return best;
+}
+function guidePath(list, win) {
+  // 3度と7度を2声として、毎回「動きが小さい方」の割り当てを選ぶ (D3〜D5 の範囲)
+  const near = (pc, m) => { let b = null; for (let x = 50; x <= 74; x++) if (x % 12 === pc && (b === null || Math.abs(x - m) < Math.abs(b - m))) b = x; return b; };
+  const c0 = list[0];
+  let v = [near(rolePc(c0, 1), 60), near(rolePc(c0, 3), 64)];
+  const lines = [[{ m: v[0], i: 1 }], [{ m: v[1], i: 3 }]];
+  for (let k = 1; k < list.length; k++) {
+    const ch = list[k], p3 = rolePc(ch, 1), p7 = rolePc(ch, 3);
+    const a = [near(p3, v[0]), near(p7, v[1])], b = [near(p7, v[0]), near(p3, v[1])];
+    const ca = Math.abs(a[0] - v[0]) + Math.abs(a[1] - v[1]), cb = Math.abs(b[0] - v[0]) + Math.abs(b[1] - v[1]);
+    if (ca <= cb) { v = a; lines[0].push({ m: a[0], i: 1 }); lines[1].push({ m: a[1], i: 3 }); }
+    else { v = b; lines[0].push({ m: b[0], i: 3 }); lines[1].push({ m: b[1], i: 1 }); }
+  }
+  for (const L of lines) { let pf = null; for (const x of L) { x.pos = placeMidi(x.m, win, pf); pf = x.pos.f; } }
+  return lines;
+}
+let dCache = { k: null, v: null };
+function derived() {
+  const k = [C.prog, C.key, C.win, C.show].join("|");
+  if (dCache.k !== k) {
+    const list = chordList(), win = winRange(C.win);
+    dCache = { k, v: { list, voicings: VOICING_SETS[C.show] ? voicingPath(list, C.show, win) : [], lines: guidePath(list, win) } };
+  }
+  return dCache.v;
+}
+
+/* ---- タップで答える ---- */
+function newTask(ci, fromClock) {
+  const prev = C.task;
+  let note = "";
+  if (fromClock && prev && !prev.answer && prev.ci !== ci) {
+    tapRecord(prev.role, false, prev.limit);
+    const pc = derived().list[prev.ci];
+    note = `時間切れ：${symText(pc)} の ${roleText(pc, prev.role)} は ${noteOut(tName(pc, prev.role))}`;
+  }
+  const roles = C.targets === "guide" ? [1, 3] : [0, 1, 2, 3];
+  const ws = weakWeights(C.tstats.pc);
+  const role = wpick(roles, roles.map((r) => ws[r]));
+  const list = derived().list, ch = list[ci % list.length];
+  C.task = { ci, role, t0: performance.now(), answer: null, note, limit: (ch.beats * 60000) / C.bpm };
+}
+const roleText = (ch, r) => (r === 0 ? "ルート" : prettyDeg(ch.arp.degs[r]) + "度");
+function tapRecord(role, ok, dt) {
+  const st = C.tstats, r = st.pc[role];
+  st.n++; r[1]++; r[2] += dt; st.time += dt;
+  if (ok) { st.ok++; r[0]++; st.streak++; st.best = Math.max(st.best, st.streak); } else st.streak = 0;
+  persist();
+}
+function cTap(s, f) {
+  pluck(midiAt(s, f));
+  if (C.mode !== "tap" || !C.task || C.task.answer) return;
+  const ch = derived().list[C.task.ci], win = winRange(C.win);
+  if (win && (f < win[0] || f > win[1])) {
+    const fb = $("#c-feedback"); fb.className = "feedback"; fb.textContent = "ポジションの枠の中で答えてください"; return;
+  }
+  const ok = pcAt(s, f) === rolePc(ch, C.task.role), dt = performance.now() - C.task.t0;
+  C.task.answer = { ok, s, f, dt };
+  tapRecord(C.task.role, ok, dt);
+  renderChanges();
+  if (!C.playing) {
+    const t = C.task;
+    setTimeout(() => { if (C.task === t && !C.playing && C.mode === "tap") jump(C.ci + 1); }, ok ? 800 : 1800);
+  }
+}
+
+/* ---- 描画 ---- */
+function renderChanges() {
+  const d = derived(), list = d.list, n = list.length, ch = list[C.ci % n], ni = (C.ci + 1) % n, nx = list[ni];
+  const win = winRange(C.win), tap = C.mode === "tap";
+  document.querySelectorAll("#v-changes .c-viewonly").forEach((el) => (el.hidden = tap));
+  document.querySelectorAll("#v-changes .c-taponly").forEach((el) => (el.hidden = !tap));
+  const ms = [], arrows = [];
+  if (!tap) {
+    const showNext = C.next && n > 1 && (!C.playing || C.beat === ch.beats - 1);
+    if (VOICING_SETS[C.show]) {
+      const cur = d.voicings[C.ci] || [], nxt = showNext ? d.voicings[ni] || [] : [];
+      const curK = new Set(cur.map((x) => key(x.s, x.f)));
+      for (const x of nxt) if (!curK.has(key(x.s, x.f))) ms.push({ s: x.s, f: x.f, cat: roleCat(nx, x.i), label: tLabel(nx, x.i), ghost: true });
+      for (const x of cur) ms.push({ s: x.s, f: x.f, cat: roleCat(ch, x.i), label: tLabel(ch, x.i), common: nxt.some((y) => y.s === x.s && y.f === x.f) });
+    } else {
+      const g = C.show === "guide";
+      for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
+        const out = win && (f < win[0] || f > win[1]);
+        const t = toneAt(ch, s, f, g), u = showNext ? toneAt(nx, s, f, g) : null;
+        if (t) ms.push({ s, f, cat: t.cat, label: t.label, dim: out, common: !!u && !out });
+        else if (u && !out) ms.push({ s, f, cat: u.cat, label: u.label, ghost: true });
+      }
+    }
+    if (C.line) {
+      for (const L of d.lines) {
+        const a = L[C.ci], b = L[ni];
+        const hit = ms.find((m) => m.s === a.pos.s && m.f === a.pos.f && !m.ghost);
+        if (hit) { hit.on = true; hit.dim = false; } else ms.push({ s: a.pos.s, f: a.pos.f, cat: roleCat(ch, a.i), label: tLabel(ch, a.i), on: true });
+        if (n > 1 && key(a.pos.s, a.pos.f) !== key(b.pos.s, b.pos.f)) {
+          if (!ms.some((m) => m.s === b.pos.s && m.f === b.pos.f)) ms.unshift({ s: b.pos.s, f: b.pos.f, cat: roleCat(nx, b.i), label: tLabel(nx, b.i), ghost: true });
+          arrows.push({ a: a.pos, b: b.pos });
+        }
+      }
+      $("#c-lines").innerHTML = d.lines.map((L, v) => `<div class="gline"><span class="gl-name">ライン${v + 1}</span>` +
+        L.map((x, k) => `<span class="gn${k === C.ci ? " on" : ""}">${noteOut(tName(list[k], x.i))}<small>${prettyDeg(list[k].arp.degs[x.i])}度</small></span>`).join('<span class="ga">→</span>') + `</div>`).join("");
+    }
+    $("#c-lines").hidden = !C.line;
+  } else {
+    $("#c-lines").hidden = true;
+    const t = C.task, pr = $("#c-prompt"), fb = $("#c-feedback");
+    fb.className = "feedback"; fb.textContent = "";
+    if (!t) pr.textContent = "スタートするか、コードを選ぶと出題します";
+    else {
+      const tc = list[t.ci];
+      pr.innerHTML = `<span class="nn">${symHTML(tc)}</span> の <span class="nn">${roleText(tc, t.role)}</span> をタップ`;
+      if (t.answer) {
+        for (let s = 0; s < 6; s++) for (let f = 0; f <= FRETS; f++) {
+          if (win && (f < win[0] || f > win[1])) continue;
+          const u = toneAt(tc, s, f, false);
+          if (u && !(s === t.answer.s && f === t.answer.f)) ms.push({ s, f, cat: u.cat, label: u.label, common: u.i === t.role });
+        }
+        const tu = toneAt(tc, t.answer.s, t.answer.f, false);
+        ms.push({ s: t.answer.s, f: t.answer.f, cat: t.answer.ok ? "ok" : "bad", label: tu ? tu.label : C.label === "deg" ? "×" : cNum() ? NUM_FLAT[(pcAt(t.answer.s, t.answer.f) - namePc(cKeyName()) + 12) % 12] : SHARP[pcAt(t.answer.s, t.answer.f)] });
+        fb.className = "feedback " + (t.answer.ok ? "ok" : "bad");
+        fb.textContent = t.answer.ok ? `正解！ ${(t.answer.dt / 1000).toFixed(1)}秒` : `正解は ${noteOut(tName(tc, t.role))} (リングの位置)`;
+      } else if (t.note) { fb.className = "feedback bad"; fb.textContent = t.note; }
+    }
+    const st = C.tstats;
+    $("#c-stats").innerHTML = `<span>正解率<b>${st.n ? Math.round((st.ok / st.n) * 100) + "%" : "—"}</b></span><span>回答数<b>${st.n}</b></span>` +
+      `<span>平均時間<b>${st.n ? (st.time / st.n / 1000).toFixed(1) + "秒" : "—"}</b></span><span>連続正解<b>${st.streak}</b></span><span>ベスト<b>${st.best}</b></span>` +
+      `<span>苦手<b class="weak">${weakText(st.pc, ROLE_NAMES)}</b></span>`;
+    $("#c-heat").innerHTML = heatCells(st.pc, ROLE_NAMES);
+  }
+  cSvg.innerHTML = boardSVG({ markers: ms, win, arrows });
+  $("#c-numnote").hidden = !cNum();
+  $("#c-sym").innerHTML = symHTML(ch);
+  $("#c-rn").textContent = cNum() ? ch.sym : ch.rn;
+  $("#c-nextlbl").innerHTML = `次 → <b>${symHTML(nx)}</b>`;
+  const inBar = C.beat % 4, barBeats = Math.min(4, ch.beats);
+  $("#c-beats").innerHTML = Array.from({ length: barBeats }, (_, i) => `<i class="${C.playing && i === inBar ? "on" : ""}"></i>`).join("") +
+    `<span>${C.beat + 1}/${ch.beats}拍</span>`;
+  $("#c-chips").innerHTML = list.map((c, i) => `<button type="button" class="chip${i === C.ci ? " on" : ""}" data-i="${i}"><b>${symHTML(c)}</b><small>${cNum() ? c.sym : c.rn}</small></button>`).join("");
+  $("#c-play").textContent = C.playing ? "■ ストップ" : "▶ スタート";
+}
+
+/* ---- 音 ---- */
+function strum(ci, t) {
+  if (!audio()) return;
+  const d = derived(), ch = d.list[ci % d.list.length];
+  const bass = 40 + ((ch.rpc - 4 + 12) % 12);
+  const place = (pc) => 52 + ((pc - 4 + 12) % 12);
+  let up;
+  if (C.mode === "view" && d.voicings[ci]) {
+    up = d.voicings[ci].map((x) => midiAt(x.s, x.f));
+    if (!C.show.startsWith("shell")) pluck(bass, t, 0.32); // ドロップ2はベースを足す
+  } else if (C.mode === "view" && C.line) {
+    up = d.lines.map((L) => L[ci].m); pluck(bass, t, 0.4);
+  } else {
+    up = [place(rolePc(ch, 1)), place(rolePc(ch, 3))]; pluck(bass, t, 0.4);
+  }
+  up.sort((a, b) => a - b).forEach((m, i) => pluck(m, (t || ctx.currentTime) + 0.025 * (i + 1), 0.24));
+}
+let schedTimer = null, nextT = 0, sPos = { ci: 0, beat: 0 }, runId = 0;
+function cSched() {
+  const list = chordList();
+  if (nextT < ctx.currentTime - 0.03) nextT = ctx.currentTime + 0.05; // タブ復帰時に溜まった拍を一気に鳴らさない
+  while (nextT < ctx.currentTime + 0.12) {
+    const { ci, beat } = sPos, ch = list[ci % list.length];
+    if (C.metro) click(nextT, beat % 4 === 0);
+    if (beat === 0 && C.sound) strum(ci, nextT);
+    const id = runId;
+    setTimeout(() => {
+      if (id !== runId) return;
+      C.ci = ci; C.beat = beat;
+      if (C.mode === "tap" && beat === 0) newTask(ci, true);
+      renderChanges();
+    }, Math.max(0, (nextT - ctx.currentTime) * 1000));
+    nextT += 60 / C.bpm;
+    sPos = beat + 1 >= ch.beats ? { ci: (ci + 1) % list.length, beat: 0 } : { ci, beat: beat + 1 };
+  }
+}
+function cStart() {
+  if (!audio()) return;
+  runId++; C.playing = true; C.beat = 0; C.task = null;
+  sPos = { ci: C.ci, beat: 0 }; nextT = ctx.currentTime + 0.08;
+  clearInterval(schedTimer); schedTimer = setInterval(cSched, 25); cSched();
+  renderChanges();
+}
+function cStop() {
+  runId++; C.playing = false; clearInterval(schedTimer); C.beat = 0;
+  if (C.mode === "tap" && C.task && !C.task.answer) C.task.t0 = performance.now();
+  renderChanges();
+}
+function jump(i) {
+  const n = chordList().length;
+  C.ci = ((i % n) + n) % n; C.beat = 0;
+  if (C.playing) { runId++; C.task = null; sPos = { ci: C.ci, beat: 0 }; nextT = ctx.currentTime + 0.05; }
+  else { if (C.sound) strum(C.ci, 0); if (C.mode === "tap") newTask(C.ci, false); }
+  renderChanges();
+}
+setupBoard(cSvg, cTap);
+$("#c-play").addEventListener("click", () => (C.playing ? cStop() : cStart()));
+$("#c-prev").addEventListener("click", () => jump(C.ci - 1));
+$("#c-fwd").addEventListener("click", () => jump(C.ci + 1));
+$("#c-chips").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) jump(+b.dataset.i); });
+$("#c-prog").addEventListener("change", () => {
+  C.prog = +$("#c-prog").value; if (C.playing) cStop(); C.ci = 0; keyLabels(); persist();
+  if (C.mode === "tap") newTask(0, false);
+  renderChanges();
+});
+$("#c-bpm").addEventListener("input", () => { C.bpm = +$("#c-bpm").value; $("#c-bpmval").textContent = C.bpm; persist(); });
+$("#c-reset").addEventListener("click", () => { C.tstats = emptyTap(); persist(); renderChanges(); });
+const cChange = (e) => {
+  const prevMode = C.mode;
+  C.key = +$("#c-key").value; C.win = $("#c-win").value; C.label = radioVal("c-label"); C.mode = radioVal("c-mode");
+  C.show = $("#c-show").value; C.targets = $("#c-targets").value;
+  C.line = $("#c-line").checked; C.next = $("#c-next").checked; C.metro = $("#c-metro").checked; C.sound = $("#c-sound").checked;
+  persist();
+  if (C.mode === "tap" && (prevMode !== "tap" || (e && e.target.id === "c-targets"))) newTask(C.ci, false);
+  renderChanges();
+  const w = winRange(C.win); if (w && e && (e.target.id === "c-win" || e.target.name === "c-mode")) scrollToFrets(cSvg, w[0], w[1]);
+};
+["#c-key", "#c-win", "#c-show", "#c-targets", "#c-line", "#c-next", "#c-metro", "#c-sound"].forEach((s) => $(s).addEventListener("change", cChange));
+document.querySelectorAll('input[name="c-label"], input[name="c-mode"]').forEach((el) => el.addEventListener("change", cChange));
+document.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || $("#v-changes").hidden) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (["input", "select", "button", "textarea"].includes(tag)) return;
+  e.preventDefault(); C.playing ? cStop() : cStart();
+});
+if (C.mode === "tap") newTask(C.ci, false);
+
+/* ================= routing ================= */
+const VIEWS = ["board", "caged", "quiz", "changes"];
+function route() {
+  let v = location.hash.slice(1);
+  if (!VIEWS.includes(v)) v = "board";
+  for (const id of VIEWS) $("#v-" + id).hidden = id !== v;
+  document.querySelectorAll("nav.tabs a").forEach((a) => (a.dataset.view === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  if (v !== "changes" && C.playing) cStop();
+  // 保存されたポジションが画面外にあれば、そこまでスクロール
+  const w = v === "changes" ? winRange(C.win) : v === "board" ? winRange(B.win) : null;
+  if (w) scrollToFrets(v === "changes" ? cSvg : bSvg, w[0], w[1]);
+  if (v === "quiz" && !Q.cur) nextQ();
+  if (v !== "caged") kStopCycle();
+  if (v === "caged") { if (KG.mode !== "view" && !KG.cur) kNextQ(); else renderCaged(true); }
+}
+window.addEventListener("hashchange", route);
+keyLabels(); renderBoard(); renderChanges(); nextQ(); route();
+})();
+</script>
+<!-- body-wrapper -->
+</body>
+</html>
